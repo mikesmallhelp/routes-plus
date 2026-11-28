@@ -63,7 +63,7 @@
 │ [     Näytä reaaliaikaiset reitit   ] │
 └───────────────────────────────────────┘
 ```
-- Osoiteehdotukset rajataan HSL-kuntiin.
+- Osoite-ehdotukset rajataan HSL-kuntiin.
 
 ### 3.3 Reittitulokset ja liikennevälinesuodatus
 ```text
