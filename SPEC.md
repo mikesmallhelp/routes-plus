@@ -114,20 +114,32 @@ Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu,
 │                                       │
 │ ┌─(sininen reunus)──────────────────┐ │
 │ │ Saapuu pysäkille                  │ │
-│ │ Iskostie (V1307)                  │ │
-│ │ 🚌 [560] → Rastila (M)      3 min │ │
+│ │ Lähderanta (E1821)                │ │
+│ │ 🚌 [530] → Myyrmäki         3 min │ │
 │ └───────────────────────────────────┘ │
 │ ┌─(sininen reunus)──────────────────┐ │
 │ │ Edellinen lähtö: 12.31            │ │
-│ │ 🚌 [560] → Rastila (M) 12.43–13.02│ │
-│ │ ○ Iskostie                  12.43 │ │
-│ │ ○ Myyrmäen asema            12.45 │ │
+│ │ 🚌 [530] → Myyrmäki    12.43–13.02│ │
+│ │ ○ Lähderanta                12.43 │ │
+│ │ ○ Vilniemi                  12.45 │ │
+│ │ ⋮ 12 välipysäkkiä                 │ │
+│ │ ○ Iskostie                  13.02 │ │
+│ └───────────────────────────────────┘ │
+│ ┌─(harmaa reunus)───────────────────┐ │
+│ │ 🕒 Odotus: Iskostie   5 min 13.02–│ │
+│ └───────────────────────────────────┘ │
+│ ┌─(sininen reunus)──────────────────┐ │
+│ │ 🚌 [560] → Rastila (M) 13.07–13.21│ │
+│ │ ○ Iskostie                  13.07 │ │
 │ │ ...                               │ │
+│ └───────────────────────────────────┘ │
+│ ┌─(harmaa reunus)───────────────────┐ │
+│ │ 🚶 Kävely: Pysäkki → Talvel. 13.23│ │
 │ └───────────────────────────────────┘ │
 └───────────────────────────────────────┘
 ```
 - Tiedot päivittyvät automaattisesti 30 sekunnin välein (`Päivitetty HH.MM.SS`). Matkat järjestetään etäisyyden mukaan (lähin lähtöpaikka ensin), ja vain aktiiviseksi tunnistettu matka laajennetaan. Jos mikään matka ei aktivoidu, näytetään yleisnäkymä tallennetuista matkoista.
-- Sininen reunus merkitsee tulevaa osuutta: ylin `Saapuu pysäkille` -kortti näyttää pysäkin nimen ja koodin, linjan, suunnan sekä reaaliaikaisen saapumisajan minuutteina. Alempi kortti näyttää tulevan matkan pysäkkilistan ja kellonajat.
+- Sininen reunus merkitsee tulevia joukkoliikenneosuuksia: ylin `Saapuu pysäkille` -kortti näyttää pysäkin nimen ja koodin, linjan, suunnan sekä reaaliaikaisen saapumisajan minuutteina. Sen alla näytetään odotetun osuuden pysäkkilista sekä matkan loput osuudet (harmaa reunus = odotus tai kävely, sininen reunus = jatkolinja) kohteeseen asti.
 - `Edellinen lähtö: HH.MM` näytetään vain, jos saman linjan edellinen vuoro on aikataulunsa tai reaaliaikatietonsa perusteella yhä ehdittävä.
 - `Muokkaa` avaa matkojen lisäys- ja poistonäkymän (3.2).
 
