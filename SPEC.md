@@ -11,6 +11,8 @@
 - **Tietokanta ja auth:** Prisma ORM + PostgreSQL, Auth.js / NextAuth (Google OAuth)
 - **Tiedonhaku ja reaaliaika:** SWR, Digitransit Geocoding v1 & Routing v2 (GraphQL), `gtfs-realtime-bindings` (HSL GTFS-RT mock-ajoneuvotuki)
 
+Projekti luodaan komennolla `pnpm create next-app@canary`, ja sen generoiman `AGENTS.md`-tiedoston ohjeita noudatetaan koko toteutuksessa. Käytetään uusimpia yhteensopivia kirjastoversioita. Normaalikäytössä sijainti haetaan selaimen Geolocation API:sta; kehityksessä sijainnin voi ohittaa kiinteällä pysäkillä (`NEXT_PUBLIC_MOCK_STOP`) tai GTFS-RT-ajoneuvoa seuraavalla mockilla (`NEXT_PUBLIC_MOCK_VEHICLE_STOP_FIRST` / `..._LAST`).
+
 ### Ympäristömuuttujat (`.env.example`)
 | Muuttuja | Kuvaus |
 |---|---|
@@ -26,6 +28,8 @@
 
 ## 3. Käyttöliittymäkuvat
 
+Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu, vihreä pääväri, korttipohjainen näkymä). Kirjautumisen jälkeen sovelluksen ylätunniste (`Tehoreitit`, käyttäjätunnus ja `Ulos`-painike) näkyy kaikissa näkymissä. Jos tallennettuja matkoja ei vielä ole, käyttäjä ohjataan suoraan matkan lisäykseen (3.2); muuten avautuu reaaliaikainen seuranta (3.4–3.5).
+
 ### 3.1 Kirjautuminen (`/`)
 ```text
 ┌───────────────────────────────────────┐
@@ -36,12 +40,9 @@
 │           reaaliaikaisesti            │
 │                                       │
 │  [       Kirjaudu Google-tilillä    ] │
-│                                       │
-│  Kirjautumalla hyväksyt               │
-│  tietosuojaselosteen                  │
 └───────────────────────────────────────┘
 ```
-- Linkki `/privacy` avaa suomenkielisen tietosuojaselosteen.
+- Kirjautumaton käyttäjä näkee vain tämän kortin; kaikki matka- ja seurantatiedot vaativat voimassa olevan Google-istunnon.
 
 ### 3.2 Matkan lisäys (osoitehaku)
 ```text
@@ -63,7 +64,9 @@
 │ [     Näytä reaaliaikaiset reitit   ] │
 └───────────────────────────────────────┘
 ```
-- Osoite-ehdotukset rajataan HSL-kuntiin.
+- Osoitekenttien automaattinen täydennys aktivoituu vähintään 2 merkillä ja rajaa ehdotukset HSL-kuntiin. Ehdotuksen valinta tallentaa sekä osoitetekstin että koordinaatit.
+- Yläosassa listataan tallennetut matkat linjasuodattimineen; `×`-painike poistaa matkan.
+- `Hae reitit` hakee yhteydet ja avaa näkymän 3.3. `Näytä reaaliaikaiset reitit` näkyy, kun matkoja on vähintään yksi, ja siirtää seurantanäkymään.
 
 ### 3.3 Reittitulokset ja liikennevälinesuodatus
 ```text
@@ -93,6 +96,10 @@
 │ └───────────────────────────────────┘ │
 └───────────────────────────────────────┘
 ```
+- Linjanappia napauttamalla tila kiertää järjestyksessä: `ei valintaa → sisällytä (vihreä ✓) → poista (punainen yliviivattu ✕) → ei valintaa`.
+- `Kaikki valitut` (`AND`) vaatii, että kaikki vihreät linjat ovat yhteydessä; `Jokin valituista` (`OR`) vaatii vähintään yhden. Punaisella poistetut linjat suljetaan aina pois.
+- `Yhteys`-kortit näyttävät haetut reitit ja päivittyvät heti suodattimien mukaan (kulkuneuvoikoni, lähtö- ja poistumispysäkki koodeineen, linja ja kellonajat).
+- `Keskeytä` palaa lisäämättä matkaa. `Matka valmis` tallentaa matkan suodattimineen, minkä jälkeen voi lisätä uuden matkan tai siirtyä reaaliaikaiseen seurantaan.
 
 ### 3.4 Reaaliaikainen seuranta – odotustila pysäkillä
 ```text
@@ -119,6 +126,10 @@
 │ └───────────────────────────────────┘ │
 └───────────────────────────────────────┘
 ```
+- Tiedot päivittyvät automaattisesti 30 sekunnin välein (`Päivitetty HH.MM.SS`). Matkat järjestetään etäisyyden mukaan (lähin lähtöpaikka ensin), ja vain aktiiviseksi tunnistettu matka laajennetaan. Jos mikään matka ei aktivoidu, näytetään yleisnäkymä tallennetuista matkoista.
+- Sininen reunus merkitsee tulevaa osuutta: ylin `Saapuu pysäkille` -kortti näyttää pysäkin nimen ja koodin, linjan, suunnan sekä reaaliaikaisen saapumisajan minuutteina. Alempi kortti näyttää tulevan matkan pysäkkilistan ja kellonajat.
+- `Edellinen lähtö: HH.MM` näytetään vain, jos saman linjan edellinen vuoro on aikataulunsa tai reaaliaikatietonsa perusteella yhä ehdittävä.
+- `Muokkaa` avaa matkojen lisäys- ja poistonäkymän (3.2).
 
 ### 3.5 Reaaliaikainen seuranta – ajoneuvossa ja jatkoreitti
 ```text
@@ -155,12 +166,14 @@
 │ └───────────────────────────────────┘ │
 └───────────────────────────────────────┘
 ```
-- Kun käyttäjä on saapunut viimeiselle pysäkille, näytetään vihreäreunainen ilmoitus: `Saavuit viimeiselle pysäkille.` + `Hyvää kävelyä kohteeseen!` / `Hyvää päivän jatkoa!`.
+- Vihreä reunus merkitsee nykyistä ajoneuvoa (`Matkalla`-tila ja reaaliaikainen poikkeama esim. `7 min myöhässä`). Pysäkkilistassa `●` on ohitettu, `◉` nykyinen ja `○` tuleva pysäkki; pitkiä osuuksia tiivistetään `⋮ N välipysäkkiä` -rivillä niin, että alku-, lähi- ja vaihtopysäkit näkyvät.
 - Lähestyttäessä seuraavaa pysäkkiä pysäkkipiste vilkkuu (animaatio).
+- Harmaa reunus merkitsee odotusta (`Odotus: Pysäkki`) tai kävelyosuutta, ja sininen reunus jatkoreitin joukkoliikenneosuutta. Jatkoreitti alkaa nykyisen osuuden vaihtopysäkiltä.
+- Kun käyttäjä on saapunut viimeiselle pysäkille, näytetään vihreäreunainen ilmoitus: `Saavuit viimeiselle pysäkille.` + `Hyvää kävelyä kohteeseen!` (jos lopussa on kävelyä) tai `Hyvää päivän jatkoa!`.
 
 ---
 
-## 4. Tietomalli (Prisma, tyhjältä pöydältä)
+## 4. Tietomalli (Prisma)
 - **Auth.js-mallit:** `User`, `Account`, `Session`, `VerificationToken` (`@auth/prisma-adapter`-yhteensopiva rakenne).
 - **`FilterMode`-enum:** `AND` | `OR`.
 - **`Trip`-malli:**
@@ -171,13 +184,19 @@
   - `filterMode` (`FilterMode`, oletus `AND`)
   - `createdAt`, `updatedAt`
 
+`includedVehicles` ja `excludedVehicles` tallentavat linjatunnukset (esim. `"530"`, `"E"`), ja `filterMode` määrittää vaaditaanko sisällytetyistä linjoista kaikki (`AND`) vai vähintään yksi (`OR`). Käyttäjän GPS-sijaintia tai reaaliaikaista matkatilaa ei tallenneta tietokantaan.
+
 ---
 
 ## 5. Kaksivaiheinen matkan seuranta
-Matkat järjestetään käyttäjän etäisyyden mukaan (lähin lähtöpiste ensin) ja aktiivinen matka laajennetaan automaattisesti. Esimerkki: tallennettu matka `Kivilammentie 1 → Talvelantie 6`, käyttäjä on bussissa `530`.
+Matkat järjestetään käyttäjän etäisyyden mukaan (lähin lähtöpiste ensin) ja aktiivinen matka laajennetaan automaattisesti. 
+
+Esimerkissä: tallennettu matka `Kivilammentie 1 → Talvelantie 6`, käyttäjä on bussissa `530`.
+
+Matkan seurannassa on neljä tilaa: `yleisnäkymä` (ei aktiivista osumaa), `odottaa pysäkillä`, `ajoneuvossa` ja `saapunut`. Tila päätellään selkeässä tilakoneessa ilman monimutkaisia fallback-polkuja. Jos selaimen sijaintia ei saada (lupa evätty tai virhe), näytetään selkeä virheilmoitus `Sijaintia ei saatavilla`.
 
 ### Vaihe 1 – Menneen ja nykyisen osuuden tunnistus
-1. Haetaan matkalle reittivaihtoehdot sekä historiasta (`-120, -90, -60, -30 min`) että nykyhetkestä (`planConnection`), esim. `Kävely → 247 → 530 (vaihto Ikea Espoo) → 560 (vaihto Iskostie) → Kävely`.
+1. Haetaan matkalle reittivaihtoehdot sekä historiasta (`-120, -90, -60, -30 min`) että nykyhetkestä (`planConnection`), esim. `Kävely → 247 → 530 (vaihto Ikea Espoo) → 560 (vaihto Iskostie) → Kävely`. Historiallinen haku tarvitaan, koska nykyhetken haku ei palauta jo liikkeellä olevia vuoroja.
 2. Tunnistetaan käyttäjän tila puhtaassa tilakoneessa yhdistämällä:
    - Ajoneuvon reaaliaikainen sijainti (`vehiclePosition`) vs. käyttäjän sijainti
    - Pysäkkiketjun ja reittisegmentin geometrinen etäisyys sekä aikaikkuna
@@ -187,16 +206,22 @@ Matkat järjestetään käyttäjän etäisyyden mukaan (lähin lähtöpiste ensi
 
 ### Vaihe 2 – Jatkoreitin haku vaihtopysäkiltä eteenpäin
 1. Kun vaihe 1 tunnistaa käyttäjän olevan kulkuvälineessä (`530`), käynnistetään toinen reittihaku (`planConnection`) osuuden poistumispysäkin koordinaateista (`Iskostie`) lopulliseen määränpäähän (`Talvelantie 6`) lähtöaikana poistumispysäkin reaaliaikainen saapumisaika.
-2. Jatkohaku palauttaa tarkan tulevan ketjun kyseiseltä pysäkiltä (esim. tarvittava kävely pysäkiltä toiselle, `Odotus: Iskostie`, bussi `560` ja loppukävely), mikä reagoi myöhästymisiin ja reittimuutoksiin.
+2. Jatkohaku palauttaa tarkan tulevan ketjun kyseiseltä pysäkiltä (esim. `Odotus: Iskostie`, bussi `560` ja loppukävely), mikä reagoi myöhästymisiin ja reittimuutoksiin ilman riippuvuutta alkuperäisen haun vanhoihin jatkoyhteyksiin. Huomioi, että kulkuvälineen vaihdoissa voi tulla kävely toiselle pysäkille, eli jatkohaun lähtöpiste on se pysäkki, jossa käyttäjä jää pois.
 3. Jatko-osuudet suodatetaan tiukasti tallennetun matkan liikennevälinevalintojen mukaan (`AND`-tilassa vaaditaan jäljellä olevat valitut linjat; poissuljetut linjat rajataan aina pois).
 
 ---
 
 ## 6. Rajapinnat (API-reitit ja Digitransit)
-- **Digitransit Routing v2:** `planConnection` (käytetään `Leg.stopCalls` pysäkkikohtaisiin aikataulu- ja reaaliaikatietoihin ilman etäisyysinterpolointia sekä `pattern.vehiclePositions`), `stop.stoptimesForServiceDate` (seuraavat ja edelliset lähdöt).
-- **Digitransit Geocoding v1:** `/autocomplete` (HSL-kunnat), `/search` (osoite- ja pysäkkigeokoodaus).
+Kaikki Digitransit-kutsut tehdään palvelimen API-reittien kautta, jotta `DIGITRANSIT_API_KEY` ei koskaan vuoda selaimeen.
+
+- **Digitransit Routing v2:** `planConnection` (käytetään `Leg.stopCalls` pysäkkikohtaisiin aikataulu- ja reaaliaikatietoihin suoraan ilman etäisyysinterpolointia sekä `pattern.vehiclePositions` ajoneuvon sijaintiin), `stop.stoptimesForServiceDate` (pysäkin seuraavat ja edelliset lähdöt).
+- **Digitransit Geocoding v1:** `/autocomplete` (kirjoituskenttien HSL-kuntarajattu haku), `/search` (tarkka osoite- ja pysäkkigeokoodaus).
 - **Sisäiset API-reitit:**
-  - `/api/auth/[...nextauth]` – Google OAuth
-  - `/api/trips` (`GET`, `POST`) ja `/api/trips/[id]` (`DELETE`) – tallennetut matkat
-  - `/api/autocomplete`, `/api/geocode`, `/api/routes`, `/api/stop-departures`, `/api/previous-departure`
-  - `/api/mock-user-position` – kehitystilan sijainti- ja ajoneuvomock (GTFS-RT).
+  - `/api/auth/[...nextauth]` – Google OAuth -kirjautuminen ja istunnonhallinta
+  - `/api/trips` (`GET`, `POST`) ja `/api/trips/[id]` (`DELETE`) – kirjautuneen käyttäjän tallennettujen matkojen listaus, tallennus ja poisto
+  - `/api/autocomplete` – välittää osoite-ehdotukset HSL-kunnista
+  - `/api/geocode` – geokoodaa osoitetekstin koordinaateiksi
+  - `/api/routes` – hakee reittiyhteydet nykyhetkellä tai annetulla kellonajalla
+  - `/api/stop-departures` – palauttaa pysäkin tulevat aikataulu- ja reaaliaikalähdöt
+  - `/api/previous-departure` – palauttaa annetun linjan edellisen lähdön pysäkiltä (`Edellinen lähtö` -tarkistukseen)
+  - `/api/mock-user-position` – kehitystilan kiinteä pysäkki- tai GTFS-RT-ajoneuvomock.
