@@ -157,7 +157,7 @@ Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu,
 │ ┌─(vaaleanharmaa, himmennetty)──────┐ │
 │ │ Matkustettu                       │ │
 │ │ 🚶 Kävely →  Kolmperänristi 11.55 │ │
-│ │  ⋮                                │ │
+│ │  ⋮                               │ │
 │ │ 🚶 Kävely →  Ikea Espoo     12.22 │ │
 │ └───────────────────────────────────┘ │
 │ ┌─(sininen reunus)──────────────────┐ │
@@ -205,7 +205,7 @@ Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu,
 │ ┌─(vaaleanharmaa, himmennetty)──────┐ │
 │ │ Matkustettu                       │ │
 │ │ 🚶 Kävely →  Kolmperänristi 11.55 │ │
-│ │  ⋮                                │ │
+│ │  ⋮                               │ │
 │ │ 🚶 Kävely →  Ikea Espoo     12.22 │ │
 │ └───────────────────────────────────┘ │
 │ ┌─(vihreä reunus)───────────────────┐ │
