@@ -28,7 +28,7 @@ Projekti luodaan komennolla `pnpm create next-app@canary`, ja sen generoiman `AG
 
 ## 3. Käyttöliittymäkuvat
 
-Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu, vihreä pääväri, korttipohjainen näkymä). Kirjautumisen jälkeen sovelluksen ylätunniste (`Tehoreitit`, käyttäjätunnus ja `Ulos`-painike) näkyy kaikissa näkymissä. Jos tallennettuja matkoja ei vielä ole, käyttäjä ohjataan suoraan matkan lisäykseen (3.2); muuten avautuu reaaliaikainen seuranta (3.4–3.5).
+Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu, vihreä pääväri, korttipohjainen näkymä). Kirjautumisen jälkeen sovelluksen ylätunniste (`Tehoreitit`, käyttäjätunnus ja `Ulos`-painike) näkyy kaikissa näkymissä. Jos tallennettuja matkoja ei vielä ole, käyttäjä ohjataan suoraan matkan lisäykseen (3.2); muuten avautuu reaaliaikainen seuranta (3.4–3.6).
 
 ### 3.1 Kirjautuminen (`/`)
 ```text
@@ -101,7 +101,43 @@ Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu,
 - `Yhteys`-kortit näyttävät haetut reitit ja päivittyvät heti suodattimien mukaan (kulkuneuvoikoni, lähtö- ja poistumispysäkki koodeineen, linja ja kellonajat).
 - `Keskeytä` palaa lisäämättä matkaa. `Matka valmis` tallentaa matkan suodattimineen, minkä jälkeen voi lisätä uuden matkan tai siirtyä reaaliaikaiseen seurantaan.
 
-### 3.4 Reaaliaikainen seuranta – odotustila pysäkillä
+### 3.4 Reaaliaikainen seuranta – yleisnäkymä
+```text
+┌───────────────────────────────────────┐
+│ Tehoreitit      nimi@esimerkki  [Ulos]│
+├───────────────────────────────────────┤
+│ Reitit    [Päivitä reitit] [ Muokkaa ]│
+│ Päivitetty 20.38                      │
+│                                       │
+│ Kaivokatu 1 → Nuuksiontie 84        × │
+│ Kaikki: [245]                         │
+│                                       │
+│ ┌───────────────────────────────────┐ │
+│ │ 1. Yhteys                         │ │
+│ │ 🚶 Kaivokatu 1 → Kävely     21.24 │ │
+│ │ 🚆 H0064 Helsinki [E]       21.27 │ │
+│ │    E6038 Espoo              21.52 │ │
+│ │ 🚶 Kävely                         │ │
+│ │ 🚌 E6027 Espoon as. [245]   21.55 │ │
+│ │    E6938 Haltia             22.18 │ │
+│ │ 🚶 Kävely → Nuuksiontie 84  22.19 │ │
+│ └───────────────────────────────────┘ │
+│ ┌───────────────────────────────────┐ │
+│ │ 2. Yhteys                         │ │
+│ │ 🚶 Kaivokatu 1 → Kävely     21.54 │ │
+│ │ 🚆 H0064 Helsinki [U]       21.57 │ │
+│ │    E6038 Espoo              22.22 │ │
+│ │ 🚶 Kävely                         │ │
+│ │ 🚌 E6027 Espoon as. [245]   22.25 │ │
+│ │    E6938 Haltia             22.48 │ │
+│ │ 🚶 Kävely → Nuuksiontie 84  22.49 │ │
+│ └───────────────────────────────────┘ │
+└───────────────────────────────────────┘
+```
+- Kun mikään tallennettu matka ei ole aktiivisessa odotus- tai matkatilassa, näytetään yleisnäkymä: kaikki tallennetut matkat järjestetään käyttäjän sijainnin mukaan (lähin lähtöpaikka ensin) ja jokaiselle listataan suodattimia vastaavat tulevat yhteydet (`1. Yhteys`, `2. Yhteys`, ...).
+- `Päivitä reitit` hakee ajantasaiset yhteydet heti uudelleen (muuten päivitys tapahtuu automaattisesti 30 s välein), ja `Muokkaa` avaa matkojen lisäys- ja poistonäkymän (3.2).
+
+### 3.5 Reaaliaikainen seuranta – odotustila pysäkillä
 ```text
 ┌───────────────────────────────────────┐
 │ Tehoreitit      nimi@esimerkki  [Ulos]│
@@ -122,7 +158,7 @@ Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu,
 │ │ 🚌 [530] → Myyrmäki    12.43–13.02│ │
 │ │ ○ Lähderanta                12.43 │ │
 │ │ ○ Vilniemi                  12.45 │ │
-│ │ ⋮ 12 välipysäkkiä                 │ │
+│ │ ⋮ 12 välipysäkkiä                │ │
 │ │ ○ Iskostie                  13.02 │ │
 │ └───────────────────────────────────┘ │
 │ ┌─(harmaa reunus)───────────────────┐ │
@@ -143,7 +179,7 @@ Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu,
 - `Edellinen lähtö: HH.MM` näytetään vain, jos saman linjan edellinen vuoro on aikataulunsa tai reaaliaikatietonsa perusteella yhä ehdittävä.
 - `Muokkaa` avaa matkojen lisäys- ja poistonäkymän (3.2).
 
-### 3.5 Reaaliaikainen seuranta – ajoneuvossa ja jatkoreitti
+### 3.6 Reaaliaikainen seuranta – ajoneuvossa ja jatkoreitti
 ```text
 ┌───────────────────────────────────────┐
 │ Tehoreitit      nimi@esimerkki  [Ulos]│
@@ -158,11 +194,11 @@ Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu,
 │ │ 🚌 [530] → Myyrmäki      Matkalla │ │
 │ │                     7 min myöhässä│ │
 │ │  ● Lehtimäki                12.51 │ │
-│ │  ⋮                                │ │
+│ │  ⋮                               │ │
 │ │  ● Auroran koulu            13.01 │ │
 │ │  ◉ Vilniemi (nykyinen)      13.02 │ │
 │ │  ○ Lähderannanristi         13.05 │ │
-│ │  ⋮ 10 välipysäkkiä                │ │
+│ │  ⋮ 10 välipysäkkiä               │ │
 │ │  ○ Iskostie                 13.20 │ │
 │ └───────────────────────────────────┘ │
 │ ┌─(harmaa reunus)───────────────────┐ │
