@@ -26,7 +26,7 @@ Projekti luodaan komennolla `pnpm create next-app@canary`, ja sen generoiman `AG
 
 ### Mock-testaus
 Kehitystyössä ja testauksessa käyttäjän sijainti voidaan simuloida `.env.local`-muuttujilla ilman oikeaa liikkumista (palvelin palauttaa sijainnin `/api/mock-user-position`-reitistä):
-- **Liikkuva ajoneuvo (`NEXT_PUBLIC_MOCK_VEHICLE_STOP_FIRST` ja `NEXT_PUBLIC_MOCK_VEHICLE_STOP_LAST`):** Asetetaan välin alku- ja loppupysäkkikoodi (esim. `E6311` → `V1307`). Sovellus etsii HSL:n GTFS-RT-ajoneuvoseurannasta kyseisen pysäkkivälin kautta kulkevan aktiivisen vuoron ja päivittää käyttäjän sijainniksi ajoneuvon reaaliaikaisen GPS-sijainnin. Tämä menee etusijalle kiinteään pysäkkimockiin nähden.
+- **Liikkuva ajoneuvo (`NEXT_PUBLIC_MOCK_VEHICLE_STOP_FIRST` ja `NEXT_PUBLIC_MOCK_VEHICLE_STOP_LAST`):** Asetetaan välin alku- ja loppupysäkkikoodi (esim. `E6311` → `V1307`). Sovellus etsii HSL:n GTFS-RT-ajoneuvoseurannasta kyseisen pysäkkivälin kautta kulkevan aktiivisen vuoron suodattaen suunnan (`directionId`) ja lähtöajan (`startTime`) mukaan, ja päivittää käyttäjän sijainniksi ajoneuvon reaaliaikaisen GPS-sijainnin. Ensimmäisenä osunut ajoneuvo lukitaan (`tripKey` / `vehicleId`), jotta mock-seuranta pysyy samassa bussissa koko välin ajan eikä hyppää toiseen saman linjan vuoroon. Tämä menee etusijalle kiinteään pysäkkimockiin nähden.
 - **Kiinteä pysäkki (`NEXT_PUBLIC_MOCK_STOP`):** Asetetaan yhden pysäkin koodi (esim. `E6311`), jolloin käyttäjän sijainti lukitaan pysäkin koordinaatteihin odotustilan testaamista varten.
 - Jos kumpikaan muuttuja ei ole asetettu, käytetään selaimen omaa Geolocation API -sijaintia.
 
@@ -234,7 +234,7 @@ Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu,
 ```
 - Jos matkasta on jo kuljettu aiempia osuuksia ennen nykyistä ajoneuvoa, ylinnä näytetään kiinteä vaaleanharmaa ja himmennetty `Matkustettu`-laatikko.
 - Vihreä reunus merkitsee nykyistä ajoneuvoa (`Matkalla`-tila ja reaaliaikainen poikkeama esim. `7 min myöhässä`). Pysäkkilistassa `●` on ohitettu, `◉` nykyinen ja `○` tuleva pysäkki; pitkiä osuuksia tiivistetään `⋮ N välipysäkkiä` -rivillä niin, että alku-, lähi- ja vaihtopysäkit näkyvät.
-- Lähestyttäessä seuraavaa pysäkkiä pysäkkipiste vilkkuu (animaatio).
+- Lähestyttäessä seuraavaa pysäkkiä (pysäkkivälin puolivälin jälkeen, etäisyys pysäkkiin > 80 m) pysäkkipiste vilkkuu (animaatio). Kun pysäkki on saavutettu, piste muuttuu staattiseksi vihreäksi eikä palaa enää vilkkumaan; vasta kun ajoneuvo etenee seuraavan pysäkin puolelle, edellinen pysäkki muuttuu harmaaksi ja seuraava alkaa vilkkua.
 - Harmaa reunus merkitsee odotusta (`Odotus: Pysäkki`) tai kävelyosuutta, ja sininen reunus jatkoreitin joukkoliikenneosuutta. Jatkoreitti alkaa nykyisen osuuden vaihtopysäkiltä.
 - Kun käyttäjä on saapunut viimeiselle pysäkille, näytetään vihreäreunainen ilmoitus: `Saavuit viimeiselle pysäkille.` + `Hyvää kävelyä kohteeseen!` (jos lopussa on kävelyä) tai `Hyvää päivän jatkoa!`.
 
