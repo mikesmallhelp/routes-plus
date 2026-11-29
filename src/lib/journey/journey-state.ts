@@ -25,7 +25,7 @@ const ACTIVE_LEG_GRACE_MS = 90_000;
 const ARRIVAL_GRACE_MS = 45 * 60_000;
 
 export interface DetectionMemory {
-  stopIndexByLeg: Map<string, { index: number; updatedAt: number }>;
+  stopIndexByLeg: Map<string, { index: number; approaching: boolean; updatedAt: number }>;
   activeLegAt: Map<string, number>;
 }
 
@@ -158,28 +158,35 @@ function getTemporalSegmentMatch(
   return null;
 }
 
-function getStableStopIndex(
+function getStableStopState(
   leg: Leg,
   stops: StopCall[],
   candidateIdx: number,
+  candidateApproaching: boolean,
   userLat: number,
   userLon: number,
   nowMs: number,
   memory: DetectionMemory
-): number {
+): { index: number; approaching: boolean } {
   const key = getLegKey(leg);
   const prev = memory.stopIndexByLeg.get(key);
 
   if (!prev || nowMs - prev.updatedAt > STOP_STATE_MAX_AGE_MS) {
-    memory.stopIndexByLeg.set(key, { index: candidateIdx, updatedAt: nowMs });
-    return candidateIdx;
+    memory.stopIndexByLeg.set(key, {
+      index: candidateIdx,
+      approaching: candidateApproaching,
+      updatedAt: nowMs,
+    });
+    return { index: candidateIdx, approaching: candidateApproaching };
   }
 
   const prevIdx = Math.min(prev.index, stops.length - 1);
   // Forward-only lock: never step backwards to already passed stops
   if (candidateIdx <= prevIdx) {
-    memory.stopIndexByLeg.set(key, { index: prevIdx, updatedAt: nowMs });
-    return prevIdx;
+    // Once a stop has been reached (static green), it must never revert to blinking
+    const approaching = prev.approaching ? candidateApproaching : false;
+    memory.stopIndexByLeg.set(key, { index: prevIdx, approaching, updatedAt: nowMs });
+    return { index: prevIdx, approaching };
   }
 
   // Only advance when the new stop is clearly closer and matches the schedule
@@ -198,9 +205,21 @@ function getStableStopIndex(
   const prevStillPlausible =
     prevDist <= MAX_STOP_DISTANCE_M && prevTimeDist <= STOP_TIME_TOLERANCE_MS;
 
-  const resolved = clearlyBetter || !prevStillPlausible ? candidateIdx : prevIdx;
-  memory.stopIndexByLeg.set(key, { index: resolved, updatedAt: nowMs });
-  return resolved;
+  if (clearlyBetter || !prevStillPlausible) {
+    memory.stopIndexByLeg.set(key, {
+      index: candidateIdx,
+      approaching: candidateApproaching,
+      updatedAt: nowMs,
+    });
+    return { index: candidateIdx, approaching: candidateApproaching };
+  }
+
+  memory.stopIndexByLeg.set(key, {
+    index: prevIdx,
+    approaching: prev.approaching,
+    updatedAt: nowMs,
+  });
+  return { index: prevIdx, approaching: prev.approaching };
 }
 
 function getTimeBasedStopIndex(stops: StopCall[], nowMs: number): number {
@@ -315,10 +334,11 @@ export function detectActiveLeg(
           closestSeg.progress >= 0.5 && closestSeg.distanceToEnd > AT_STOP_DISTANCE_M;
       }
 
-      const stableIdx = getStableStopIndex(
+      const { index: stableIdx, approaching: stableApproaching } = getStableStopState(
         leg,
         stops,
         rawIdx,
+        approaching,
         userLat,
         userLon,
         nowMs,
@@ -339,7 +359,7 @@ export function detectActiveLeg(
           connectionIndex: ci,
           legIndex: li,
           matchDistance: matchDist,
-          approaching,
+          approaching: stableApproaching,
         },
       };
 

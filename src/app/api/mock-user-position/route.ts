@@ -7,6 +7,14 @@ import type { Connection, Leg } from "@/lib/types";
 const HSL_GTFS_RT_VEHICLE_POSITIONS_URL =
   "https://realtime.hsl.fi/realtime/vehicle-positions/v2/hsl";
 
+const LOCK_TTL_MS = 90 * 60_000;
+let lockedMockVehicle: {
+  corridorKey: string;
+  tripKey: string;
+  vehicleId?: string;
+  expiresAt: number;
+} | null = null;
+
 function env(name: string): string | undefined {
   const v = process.env[name]?.trim();
   return v || undefined;
@@ -94,12 +102,48 @@ async function fetchMockVehiclePosition(firstCode: string, lastCode: string) {
     new Uint8Array(buffer)
   );
 
+  const corridorKey = `${firstCode}|${lastCode}`;
+  const nowMs = Date.now();
+  if (
+    lockedMockVehicle &&
+    lockedMockVehicle.corridorKey === corridorKey &&
+    lockedMockVehicle.expiresAt > nowMs
+  ) {
+    for (const entity of feed.entity) {
+      const pos = entity.vehicle?.position;
+      const trip = entity.vehicle?.trip;
+      const vid = entity.vehicle?.vehicle?.id ?? undefined;
+      if (
+        pos?.latitude == null ||
+        pos?.longitude == null ||
+        !Number.isFinite(pos.latitude) ||
+        !Number.isFinite(pos.longitude) ||
+        !trip?.routeId
+      ) {
+        continue;
+      }
+      const tripKey = `${trip.routeId}|${trip.directionId ?? ""}|${trip.startTime ?? ""}`;
+      if (
+        tripKey === lockedMockVehicle.tripKey ||
+        (lockedMockVehicle.vehicleId && vid === lockedMockVehicle.vehicleId)
+      ) {
+        return { latitude: pos.latitude, longitude: pos.longitude };
+      }
+    }
+  }
+
   const routeIds = new Set(
     activeLegs.map(extractGtfsRouteId).filter((r): r is string => Boolean(r))
   );
 
-  let bestMatch: { latitude: number; longitude: number; rank: number; score: number } | null =
-    null;
+  let bestMatch: {
+    latitude: number;
+    longitude: number;
+    tripKey: string;
+    vehicleId?: string;
+    rank: number;
+    score: number;
+  } | null = null;
 
   for (const entity of feed.entity) {
     const pos = entity.vehicle?.position;
@@ -142,6 +186,8 @@ async function fetchMockVehiclePosition(firstCode: string, lastCode: string) {
         bestMatch = {
           latitude: pos.latitude,
           longitude: pos.longitude,
+          tripKey: `${routeId}|${trip?.directionId ?? ""}|${trip?.startTime ?? ""}`,
+          vehicleId: entity.vehicle?.vehicle?.id ?? undefined,
           rank,
           score: dist,
         };
@@ -149,9 +195,17 @@ async function fetchMockVehiclePosition(firstCode: string, lastCode: string) {
     }
   }
 
-  return bestMatch
-    ? { latitude: bestMatch.latitude, longitude: bestMatch.longitude }
-    : null;
+  if (bestMatch) {
+    lockedMockVehicle = {
+      corridorKey,
+      tripKey: bestMatch.tripKey,
+      vehicleId: bestMatch.vehicleId,
+      expiresAt: nowMs + LOCK_TTL_MS,
+    };
+    return { latitude: bestMatch.latitude, longitude: bestMatch.longitude };
+  }
+
+  return null;
 }
 
 export async function GET() {

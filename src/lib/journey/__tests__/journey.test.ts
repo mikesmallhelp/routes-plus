@@ -247,6 +247,45 @@ describe("Journey state machine", () => {
     expect(currIdx).toBeGreaterThanOrEqual(2);
   });
 
+  it("keeps current stop static green after reaching it until next stop starts blinking", () => {
+    const mem = createDetectionMemory();
+    const stop0 = makeStop("Auroran koulu", "E1", 60.23, 24.69, "2026-11-29T12:30:00Z");
+    const stop1 = makeStop("Kuttulammentie", "E2", 60.24, 24.71, "2026-11-29T12:35:00Z");
+    const stop2 = makeStop("Vilniemi", "E3", 60.25, 24.73, "2026-11-29T12:40:00Z");
+
+    // 1. At Kuttulammentie -> static green (approaching = false)
+    const legAtStop = makeTransitLeg("530", "Myyrmäki", [stop0, stop1, stop2], {
+      lat: 60.24,
+      lon: 24.71,
+      lastUpdate: "2026-11-29T12:35:00Z",
+    });
+    const st1 = detectJourneyState(
+      [{ start: "2026-11-29T12:30:00Z", end: "2026-11-29T12:40:00Z", legs: [legAtStop] }],
+      60.24,
+      24.71,
+      new Date("2026-11-29T12:35:00Z"),
+      mem
+    );
+    expect(st1?.activeLeg?.stops.findIndex((s) => s.status === "current")).toBe(1);
+    expect(st1?.activeLeg?.approaching).toBe(false);
+
+    // 2. Slight drift backward (> 80m before Kuttulammentie) must NOT make Kuttulammentie blink
+    const legDrift = makeTransitLeg("530", "Myyrmäki", [stop0, stop1, stop2], {
+      lat: 60.238,
+      lon: 24.706,
+      lastUpdate: "2026-11-29T12:35:15Z",
+    });
+    const st2 = detectJourneyState(
+      [{ start: "2026-11-29T12:30:00Z", end: "2026-11-29T12:40:00Z", legs: [legDrift] }],
+      60.238,
+      24.706,
+      new Date("2026-11-29T12:35:15Z"),
+      mem
+    );
+    expect(st2?.activeLeg?.stops.findIndex((s) => s.status === "current")).toBe(1);
+    expect(st2?.activeLeg?.approaching).toBe(false);
+  });
+
   it("detects arrived at final transit stop with remaining walk", () => {
     const state = detectJourneyState(
       [conn],
