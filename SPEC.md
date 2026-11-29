@@ -156,9 +156,9 @@ Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu,
 │                                       │
 │ ┌─(vaaleanharmaa, himmennetty)──────┐ │
 │ │ Matkustettu                       │ │
-| |🚶 Kävely →   Kolmperänristi 11.55 │ │
-│ │  ⋮                               │ │
-| |🚶 Kävely →   Ikea Espoo     12.22 │ │
+│ │ 🚶 Kävely →  Kolmperänristi 11.55 │ │
+│ │  ⋮                                │ │
+│ │ 🚶 Kävely →  Ikea Espoo     12.22 │ │
 │ └───────────────────────────────────┘ │
 │ ┌─(sininen reunus)──────────────────┐ │
 │ │ Saapuu pysäkille                  │ │
@@ -204,9 +204,9 @@ Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu,
 │                                       │
 │ ┌─(vaaleanharmaa, himmennetty)──────┐ │
 │ │ Matkustettu                       │ │
-| |🚶 Kävely →   Kolmperänristi 11.55 │ │
-│ │  ⋮                               │ │
-| |🚶 Kävely →   Ikea Espoo     12.22 │ │
+│ │ 🚶 Kävely →  Kolmperänristi 11.55 │ │
+│ │  ⋮                                │ │
+│ │ 🚶 Kävely →  Ikea Espoo     12.22 │ │
 │ └───────────────────────────────────┘ │
 │ ┌─(vihreä reunus)───────────────────┐ │
 │ │ 🚌 [530] → Myyrmäki      Matkalla │ │
@@ -232,6 +232,7 @@ Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu,
 │ └───────────────────────────────────┘ │
 └───────────────────────────────────────┘
 ```
+- Jos matkasta on jo kuljettu aiempia osuuksia ennen nykyistä ajoneuvoa, ylinnä näytetään kiinteä vaaleanharmaa ja himmennetty `Matkustettu`-laatikko (enintään 2 osuutta, välissä `⋮` jos väliin jää osuuksia).
 - Vihreä reunus merkitsee nykyistä ajoneuvoa (`Matkalla`-tila ja reaaliaikainen poikkeama esim. `7 min myöhässä`). Pysäkkilistassa `●` on ohitettu, `◉` nykyinen ja `○` tuleva pysäkki; pitkiä osuuksia tiivistetään `⋮ N välipysäkkiä` -rivillä niin, että alku-, lähi- ja vaihtopysäkit näkyvät.
 - Lähestyttäessä seuraavaa pysäkkiä pysäkkipiste vilkkuu (animaatio).
 - Harmaa reunus merkitsee odotusta (`Odotus: Pysäkki`) tai kävelyosuutta, ja sininen reunus jatkoreitin joukkoliikenneosuutta. Jatkoreitti alkaa nykyisen osuuden vaihtopysäkiltä.
