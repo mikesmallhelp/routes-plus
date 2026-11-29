@@ -24,6 +24,12 @@ Projekti luodaan komennolla `pnpm create next-app@canary`, ja sen generoiman `AG
 | `NEXT_PUBLIC_MOCK_STOP` | Kehitystilan kiinteä pysäkkikoodi (esim. `E6311`) |
 | `NEXT_PUBLIC_MOCK_VEHICLE_STOP_FIRST`, `NEXT_PUBLIC_MOCK_VEHICLE_STOP_LAST` | Kehitystilan liikkuva ajoneuvo pysäkkivälillä |
 
+### Mock-testaus
+Kehitystyössä ja testauksessa käyttäjän sijainti voidaan simuloida `.env.local`-muuttujilla ilman oikeaa liikkumista (palvelin palauttaa sijainnin `/api/mock-user-position`-reitistä):
+- **Liikkuva ajoneuvo (`NEXT_PUBLIC_MOCK_VEHICLE_STOP_FIRST` ja `NEXT_PUBLIC_MOCK_VEHICLE_STOP_LAST`):** Asetetaan välin alku- ja loppupysäkkikoodi (esim. `E6311` → `V1307`). Sovellus etsii HSL:n GTFS-RT-ajoneuvoseurannasta kyseisen pysäkkivälin kautta kulkevan aktiivisen vuoron ja päivittää käyttäjän sijainniksi ajoneuvon reaaliaikaisen GPS-sijainnin. Tämä menee etusijalle kiinteään pysäkkimockiin nähden.
+- **Kiinteä pysäkki (`NEXT_PUBLIC_MOCK_STOP`):** Asetetaan yhden pysäkin koodi (esim. `E6311`), jolloin käyttäjän sijainti lukitaan pysäkin koordinaatteihin odotustilan testaamista varten.
+- Jos kumpikaan muuttuja ei ole asetettu, käytetään selaimen omaa Geolocation API -sijaintia.
+
 ---
 
 ## 3. Käyttöliittymäkuvat
