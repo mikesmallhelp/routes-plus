@@ -255,7 +255,7 @@ Matkan seurannassa on neljä tilaa: `yleisnäkymä` (ei aktiivista osumaa), `odo
    - Ajoneuvon reaaliaikainen sijainti (`vehiclePosition`) vs. käyttäjän sijainti
    - Pysäkkiketjun ja reittisegmentin geometrinen etäisyys sekä aikaikkuna
    - Odotustila lähtö- tai vaihtopysäkillä (säde ≤ 150 m) sekä maaliin saapuminen.
-3. Tilasiirtymissä ja pysäkkivalinnassa käytetään hystereesiä (pysäkkilukitus eteenpäin), jotta näkymä ei hypi GPS-kohinan vuoksi.
+3. Pysäkki- ja tilavalinnassa estetään näkymän edestakainen hyppiminen (hystereesi): kun pysäkki on kerran ohitettu, eteneminen lukitaan vain eteenpäin, eikä seuraavaan pysäkkiin vaihdeta ennen kuin uusi pysäkki on selvästi lähempänä ja sopii aikatauluun. Lisäksi lyhyen GPS-katkon aikana aktiivinen ajoneuvo-osuus pidetään hetken lukittuna.
 4. Tuloksena tunnistetaan esim., että käyttäjä on bussissa `530`, ja saadaan sen poistumis-/vaihtopysäkki (`Iskostie`) sekä arvioitu saapumisaika.
 
 ### Vaihe 2 – Jatkoreitin haku vaihtopysäkiltä eteenpäin
