@@ -1,0 +1,260 @@
+import { describe, expect, it } from "vitest";
+import { mapStopCalls, parseIsoDurationSeconds } from "@/lib/digitransit";
+import {
+  filterConnections,
+  getRemainingRequiredVehicles,
+} from "@/lib/journey/filters";
+import { summarizeCompletedLegs } from "@/lib/journey/past-legs";
+import { buildVisibleStopEntries } from "@/lib/journey/stop-list";
+import {
+  createDetectionMemory,
+  detectJourneyState,
+} from "@/lib/journey/journey-state";
+import type { Connection, Leg, StopCall } from "@/lib/types";
+
+function makeStop(
+  name: string,
+  code: string,
+  lat: number,
+  lon: number,
+  scheduledTime: string,
+  realtimeTime?: string,
+  delaySeconds?: number
+): StopCall {
+  return { name, code, lat, lon, scheduledTime, realtimeTime, delaySeconds };
+}
+
+function makeTransitLeg(
+  line: string,
+  headsign: string,
+  stops: StopCall[],
+  vehiclePosition?: { lat: number; lon: number; lastUpdate: string } | null
+): Leg {
+  const first = stops[0];
+  const last = stops[stops.length - 1];
+  return {
+    mode: "BUS",
+    duration: 1200,
+    distance: 4000,
+    realtimeState: "UPDATED",
+    from: {
+      name: first.name,
+      lat: first.lat,
+      lon: first.lon,
+      stop: { code: first.code, name: first.name, gtfsId: `HSL:${first.code}` },
+    },
+    to: {
+      name: last.name,
+      lat: last.lat,
+      lon: last.lon,
+      stop: { code: last.code, name: last.name, gtfsId: `HSL:${last.code}` },
+    },
+    start: {
+      scheduledTime: first.scheduledTime,
+      estimated: first.realtimeTime
+        ? { time: first.realtimeTime, delaySeconds: first.delaySeconds }
+        : null,
+    },
+    end: {
+      scheduledTime: last.scheduledTime,
+      estimated: last.realtimeTime
+        ? { time: last.realtimeTime, delaySeconds: last.delaySeconds }
+        : null,
+    },
+    stopCalls: stops,
+    trip: {
+      gtfsId: `HSL:${line}:1`,
+      routeShortName: line,
+      tripHeadsign: headsign,
+      vehiclePosition: vehiclePosition ?? null,
+    },
+  };
+}
+
+function makeWalkLeg(fromName: string, toName: string, start: string, end: string): Leg {
+  return {
+    mode: "WALK",
+    duration: 300,
+    distance: 350,
+    realtimeState: null,
+    from: { name: fromName, lat: 60.2, lon: 24.65, stop: null },
+    to: { name: toName, lat: 60.201, lon: 24.651, stop: null },
+    start: { scheduledTime: start, estimated: null },
+    end: { scheduledTime: end, estimated: null },
+    stopCalls: [],
+    trip: null,
+  };
+}
+
+describe("Digitransit helpers", () => {
+  it("parses ISO-8601 durations including negative delays", () => {
+    expect(parseIsoDurationSeconds("PT0S")).toBe(0);
+    expect(parseIsoDurationSeconds("PT7M")).toBe(420);
+    expect(parseIsoDurationSeconds("-PT2M30S")).toBe(-150);
+    expect(parseIsoDurationSeconds(null)).toBeUndefined();
+  });
+
+  it("maps stopCalls using departure on first stop and arrival on subsequent stops", () => {
+    const mapped = mapStopCalls([
+      {
+        stopLocation: { gtfsId: "HSL:1", code: "E1", name: "Ikea Espoo", lat: 60.21, lon: 24.66 },
+        schedule: { time: { arrival: "2026-11-29T12:20:00Z", departure: "2026-11-29T12:25:00Z" } },
+        realTime: {
+          arrival: { time: "2026-11-29T12:20:00Z", delay: "PT0S" },
+          departure: { time: "2026-11-29T12:32:00Z", delay: "PT7M" },
+        },
+      },
+      {
+        stopLocation: { gtfsId: "HSL:2", code: "V2", name: "Iskostie", lat: 60.26, lon: 24.85 },
+        schedule: { time: { arrival: "2026-11-29T13:02:00Z", departure: "2026-11-29T13:03:00Z" } },
+        realTime: {
+          arrival: { time: "2026-11-29T13:09:00Z", delay: "PT7M" },
+          departure: { time: "2026-11-29T13:10:00Z", delay: "PT7M" },
+        },
+      },
+    ]);
+
+    expect(mapped).toHaveLength(2);
+    expect(mapped[0].scheduledTime).toBe("2026-11-29T12:25:00Z");
+    expect(mapped[0].delaySeconds).toBe(420);
+    expect(mapped[1].scheduledTime).toBe("2026-11-29T13:02:00Z");
+    expect(mapped[1].realtimeTime).toBe("2026-11-29T13:09:00Z");
+  });
+});
+
+describe("Filters and summaries", () => {
+  it("filters connections in AND/OR modes and excludes forbidden lines", () => {
+    const leg530 = makeTransitLeg("530", "Myyrmäki", [
+      makeStop("A", "E1", 60.2, 24.6, "2026-11-29T12:00:00Z"),
+      makeStop("B", "E2", 60.21, 24.62, "2026-11-29T12:20:00Z"),
+    ]);
+    const leg560 = makeTransitLeg("560", "Rastila", [
+      makeStop("B", "E2", 60.21, 24.62, "2026-11-29T12:25:00Z"),
+      makeStop("C", "V3", 60.25, 24.85, "2026-11-29T12:45:00Z"),
+    ]);
+    const leg247 = makeTransitLeg("247", "Espoo", [
+      makeStop("X", "E0", 60.19, 24.58, "2026-11-29T11:40:00Z"),
+      makeStop("A", "E1", 60.2, 24.6, "2026-11-29T11:55:00Z"),
+    ]);
+
+    const c1: Connection = { start: "2026-11-29T12:00:00Z", end: "2026-11-29T12:45:00Z", legs: [leg530, leg560] };
+    const c2: Connection = { start: "2026-11-29T11:40:00Z", end: "2026-11-29T12:45:00Z", legs: [leg247, leg530, leg560] };
+
+    expect(filterConnections([c1, c2], ["530", "560"], ["247"], "AND")).toEqual([c1]);
+    expect(filterConnections([c1, c2], ["530", "999"], [], "OR")).toHaveLength(2);
+    expect(
+      getRemainingRequiredVehicles(
+        { includedVehicles: ["530", "560"], filterMode: "AND" },
+        ["530"]
+      )
+    ).toEqual(["560"]);
+  });
+
+  it("summarizes Matkustettu legs up to 2 with omitted middle indicator", () => {
+    const w1 = makeWalkLeg("Koti", "Pysäkki 1", "2026-11-29T11:50:00Z", "2026-11-29T11:55:00Z");
+    const b1 = makeTransitLeg("247", "Espoo", [
+      makeStop("Pysäkki 1", "E1", 60.2, 24.6, "2026-11-29T11:55:00Z"),
+      makeStop("Pysäkki 2", "E2", 60.21, 24.65, "2026-11-29T12:10:00Z"),
+    ]);
+    const w2 = makeWalkLeg("Pysäkki 2", "Ikea Espoo", "2026-11-29T12:10:00Z", "2026-11-29T12:15:00Z");
+
+    expect(summarizeCompletedLegs([])).toEqual({ visibleLegs: [], hasOmittedMiddle: false });
+    expect(summarizeCompletedLegs([w1, w2])).toEqual({ visibleLegs: [w1, w2], hasOmittedMiddle: false });
+    expect(summarizeCompletedLegs([w1, b1, w2])).toEqual({ visibleLegs: [w1, w2], hasOmittedMiddle: true });
+  });
+
+  it("condenses long stop lists around current stop", () => {
+    const stops = Array.from({ length: 12 }, (_, i) => ({
+      name: `Stop ${i}`,
+      code: `S${i}`,
+      lat: 60.2 + i * 0.005,
+      lon: 24.6 + i * 0.005,
+      scheduledTime: "2026-11-29T12:00:00Z",
+      status: (i < 5 ? "passed" : i === 5 ? "current" : "upcoming") as "passed" | "current" | "upcoming",
+    }));
+
+    const entries = buildVisibleStopEntries(stops, 5);
+    const gaps = entries.filter((e) => e.type === "gap");
+    expect(gaps.length).toBe(2);
+    expect(gaps[1]).toEqual({ type: "gap", hiddenCount: 3, section: "upcoming" });
+  });
+});
+
+describe("Journey state machine", () => {
+  const s0 = makeStop("Ikea Espoo", "E6307", 60.215, 24.655, "2026-11-29T12:25:00Z");
+  const s1 = makeStop("Auroran koulu", "E6308", 60.23, 24.69, "2026-11-29T12:35:00Z");
+  const s2 = makeStop("Vilniemi", "E6309", 60.245, 24.73, "2026-11-29T12:45:00Z");
+  const s3 = makeStop("Iskostie", "V1307", 60.262, 24.85, "2026-11-29T13:02:00Z");
+
+  const sNext0 = makeStop("Iskostie", "V1307", 60.262, 24.85, "2026-11-29T13:07:00Z");
+  const sNext1 = makeStop("Myyrmäki", "V1308", 60.265, 24.86, "2026-11-29T13:15:00Z");
+
+  const w0 = makeWalkLeg("Kivilammentie 1", "Ikea Espoo", "2026-11-29T12:15:00Z", "2026-11-29T12:22:00Z");
+  const leg530 = makeTransitLeg("530", "Myyrmäki", [s0, s1, s2, s3], {
+    lat: 60.245,
+    lon: 24.73,
+    lastUpdate: "2026-11-29T12:44:45Z",
+  });
+  const leg560 = makeTransitLeg("560", "Rastila (M)", [sNext0, sNext1]);
+  const wEnd = makeWalkLeg("Myyrmäki", "Talvelantie 6", "2026-11-29T13:15:00Z", "2026-11-29T13:20:00Z");
+
+  const conn: Connection = {
+    start: "2026-11-29T12:15:00Z",
+    end: "2026-11-29T13:20:00Z",
+    legs: [w0, leg530, leg560, wEnd],
+  };
+
+  it("returns null (overview) when user is far away", () => {
+    const state = detectJourneyState(
+      [conn],
+      60.17,
+      24.94,
+      new Date("2026-11-29T12:20:00Z")
+    );
+    expect(state).toBeNull();
+  });
+
+  it("detects waiting at boarding stop with completed walk leg", () => {
+    const state = detectJourneyState(
+      [conn],
+      60.215,
+      24.655,
+      new Date("2026-11-29T12:22:00Z")
+    );
+    expect(state?.mode).toBe("waiting");
+    expect(state?.upcomingArrival?.routeShortName).toBe("530");
+    expect(state?.completedLegs).toHaveLength(1);
+  });
+
+  it("detects on-vehicle with exitStop and keeps forward stop lock", () => {
+    const mem = createDetectionMemory();
+    const t1 = new Date("2026-11-29T12:45:00Z");
+    const state1 = detectJourneyState([conn], 60.245, 24.73, t1, mem);
+    expect(state1?.mode).toBe("on-vehicle");
+    expect(state1?.activeLeg?.leg.trip?.routeShortName).toBe("530");
+    expect(state1?.exitStop?.name).toBe("Iskostie");
+
+    // GPS noise jumping slightly back toward s1 must not move stop index backwards
+    const state2 = detectJourneyState(
+      [conn],
+      60.23,
+      24.69,
+      new Date("2026-11-29T12:45:20Z"),
+      mem
+    );
+    expect(state2?.mode).toBe("on-vehicle");
+    const currIdx = state2?.activeLeg?.stops.findIndex((s) => s.status === "current");
+    expect(currIdx).toBeGreaterThanOrEqual(2);
+  });
+
+  it("detects arrived at final transit stop with remaining walk", () => {
+    const state = detectJourneyState(
+      [conn],
+      60.265,
+      24.86,
+      new Date("2026-11-29T13:16:00Z")
+    );
+    expect(state?.mode).toBe("arrived");
+    expect(state?.remainingWalk?.mode).toBe("WALK");
+  });
+});

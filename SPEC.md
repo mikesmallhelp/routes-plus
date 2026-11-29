@@ -11,7 +11,7 @@
 - **Tietokanta ja auth:** Prisma ORM + PostgreSQL, Auth.js / NextAuth (Google OAuth)
 - **Tiedonhaku ja reaaliaika:** SWR, Digitransit Geocoding v1 & Routing v2 (GraphQL), `gtfs-realtime-bindings` (HSL GTFS-RT mock-ajoneuvotuki)
 
-Projekti luodaan komennolla `pnpm create next-app@canary`, ja sen generoiman `AGENTS.md`-tiedoston ohjeita noudatetaan koko toteutuksessa. Käytetään uusimpia yhteensopivia kirjastoversioita. Normaalikäytössä sijainti haetaan selaimen Geolocation API:sta; kehityksessä sijainnin voi ohittaa kiinteällä pysäkillä (`NEXT_PUBLIC_MOCK_STOP`) tai GTFS-RT-ajoneuvoa seuraavalla mockilla (`NEXT_PUBLIC_MOCK_VEHICLE_STOP_FIRST` / `..._LAST`).
+Projekti luodaan komennolla `pnpm create next-app@canary`, ja sen generoiman `AGENTS.md`-tiedoston ohjeita noudatetaan koko toteutuksessa. Paketinhallintaan ja skriptien ajoon käytetään `pnpm`:ää (`pnpm install`, `pnpm dev`, `pnpm build`). Käytetään uusimpia yhteensopivia kirjastoversioita. Normaalikäytössä sijainti haetaan selaimen Geolocation API:sta; kehityksessä sijainnin voi ohittaa kiinteällä pysäkillä (`NEXT_PUBLIC_MOCK_STOP`) tai GTFS-RT-ajoneuvoa seuraavalla mockilla (`NEXT_PUBLIC_MOCK_VEHICLE_STOP_FIRST` / `..._LAST`).
 
 ### Ympäristömuuttujat (`.env.example`)
 | Muuttuja | Kuvaus |
