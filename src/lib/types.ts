@@ -61,6 +61,7 @@ export interface Leg {
   stopCalls: StopCall[];
   trip: {
     gtfsId?: string;
+    directionId?: string | null;
     routeShortName: string;
     tripHeadsign: string;
     vehiclePosition?: VehiclePosition | null;

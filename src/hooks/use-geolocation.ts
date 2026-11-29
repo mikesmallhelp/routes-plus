@@ -28,7 +28,12 @@ export function useGeolocation(): GeolocationState {
         const res = await fetch("/api/mock-user-position", { cache: "no-store" });
         if (!res.ok) return false;
         const data = (await res.json()) as { position?: Coordinates | null };
-        if (data.position && !cancelled) {
+        if (
+          data.position &&
+          Number.isFinite(data.position.latitude) &&
+          Number.isFinite(data.position.longitude) &&
+          !cancelled
+        ) {
           setState({ position: data.position, status: "ready" });
           return true;
         }

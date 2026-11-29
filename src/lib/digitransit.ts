@@ -111,6 +111,7 @@ query PlanConnection(
           }
           trip {
             gtfsId
+            directionId
             tripHeadsign
             routeShortName
             pattern {
@@ -168,6 +169,7 @@ interface RawLeg {
   stopCalls?: RawStopCall[] | null;
   trip: {
     gtfsId?: string;
+    directionId?: string | null;
     tripHeadsign: string;
     routeShortName: string;
     pattern?: { vehiclePositions?: RawVehiclePosition[] | null } | null;
@@ -218,7 +220,12 @@ function pickVehiclePositionForTrip(trip: RawLeg["trip"]): VehiclePosition | nul
   if (!trip?.gtfsId || !trip.pattern?.vehiclePositions?.length) return null;
 
   const matching = trip.pattern.vehiclePositions.filter(
-    (pos) => pos.trip?.gtfsId === trip.gtfsId
+    (pos) =>
+      pos.trip?.gtfsId === trip.gtfsId &&
+      typeof pos.lat === "number" &&
+      typeof pos.lon === "number" &&
+      Number.isFinite(pos.lat) &&
+      Number.isFinite(pos.lon)
   );
   if (matching.length === 0) return null;
 
@@ -271,6 +278,7 @@ export function mapRawConnection(raw: RawConnection): Connection {
       trip: leg.trip
         ? {
             gtfsId: leg.trip.gtfsId,
+            directionId: leg.trip.directionId,
             routeShortName: leg.trip.routeShortName,
             tripHeadsign: leg.trip.tripHeadsign,
             vehiclePosition: pickVehiclePositionForTrip(leg.trip),
