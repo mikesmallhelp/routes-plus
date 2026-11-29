@@ -154,16 +154,21 @@ Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu,
 │ Kivilammentie 1 → Talvelantie 6       │
 │ Kaikki: [530] [560]                   │
 │                                       │
+│ ┌─(vaaleanharmaa, himmennetty)──────┐ │
+│ │ Matkustettu                       │ │
+| |🚶 Kävely →   Kolmperänristi 11.55 │ │
+│ │  ⋮                               │ │
+| |🚶 Kävely →   Ikea Espoo     12.22 │ │
+│ └───────────────────────────────────┘ │
 │ ┌─(sininen reunus)──────────────────┐ │
 │ │ Saapuu pysäkille                  │ │
-│ │ Lähderanta (E1821)                │ │
+│ │ Ikea Espoo (E6307)                │ │
 │ │ 🚌 [530] → Myyrmäki         3 min │ │
 │ └───────────────────────────────────┘ │
 │ ┌─(sininen reunus)──────────────────┐ │
 │ │ Edellinen lähtö: 12.31            │ │
-│ │ 🚌 [530] → Myyrmäki    12.43–13.02│ │
-│ │ ○ Lähderanta                12.43 │ │
-│ │ ○ Vilniemi                  12.45 │ │
+│ │ 🚌 [530] → Myyrmäki    12.25–13.02│ │
+│ │ ○ Ikea Espoo                12.25 │ │
 │ │ ⋮ 12 välipysäkkiä                │ │
 │ │ ○ Iskostie                  13.02 │ │
 │ └───────────────────────────────────┘ │
@@ -181,6 +186,7 @@ Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu,
 └───────────────────────────────────────┘
 ```
 - Tiedot päivittyvät automaattisesti 30 sekunnin välein (`Päivitetty HH.MM.SS`).
+- Jos matkasta on jo kuljettu aiempia osuuksia ennen odotettavaa linjaa, ylinnä näytetään kiinteä vaaleanharmaa ja himmennetty tiivistelmälaatikko (`Matkustettu`), jossa maksimissaan 2 edellistä matkan osaa.
 - Sininen reunus merkitsee tulevia joukkoliikenneosuuksia: ylin `Saapuu pysäkille` -kortti näyttää pysäkin nimen ja koodin, linjan, suunnan sekä reaaliaikaisen saapumisajan minuutteina. Sen alla näytetään odotetun osuuden pysäkkilista sekä matkan loput osuudet (harmaa reunus = odotus tai kävely, sininen reunus = jatkolinja) kohteeseen asti.
 - `Edellinen lähtö: HH.MM` näytetään vain, jos saman linjan edellinen vuoro on aikataulunsa tai reaaliaikatietonsa perusteella yhä ehdittävä.
 - `Muokkaa` avaa matkojen lisäys- ja poistonäkymän (3.2).
@@ -196,10 +202,16 @@ Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu,
 │ Kivilammentie 1 → Talvelantie 6       │
 │ Kaikki: [530] [560]                   │
 │                                       │
+│ ┌─(vaaleanharmaa, himmennetty)──────┐ │
+│ │ Matkustettu                       │ │
+| |🚶 Kävely →   Kolmperänristi 11.55 │ │
+│ │  ⋮                               │ │
+| |🚶 Kävely →   Ikea Espoo     12.22 │ │
+│ └───────────────────────────────────┘ │
 │ ┌─(vihreä reunus)───────────────────┐ │
 │ │ 🚌 [530] → Myyrmäki      Matkalla │ │
 │ │                     7 min myöhässä│ │
-│ │  ● Lehtimäki                12.51 │ │
+│ │  ● Ikea Espoo               12.25 │ │
 │ │  ⋮                               │ │
 │ │  ● Auroran koulu            13.01 │ │
 │ │  ◉ Vilniemi (nykyinen)      13.02 │ │
