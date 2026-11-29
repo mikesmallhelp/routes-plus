@@ -180,7 +180,7 @@ Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu,
 │ └───────────────────────────────────┘ │
 └───────────────────────────────────────┘
 ```
-- Tiedot päivittyvät automaattisesti 30 sekunnin välein (`Päivitetty HH.MM.SS`). Matkat järjestetään etäisyyden mukaan (lähin lähtöpaikka ensin), ja vain aktiiviseksi tunnistettu matka laajennetaan. Jos mikään matka ei aktivoidu, näytetään yleisnäkymä tallennetuista matkoista.
+- Tiedot päivittyvät automaattisesti 30 sekunnin välein (`Päivitetty HH.MM.SS`).
 - Sininen reunus merkitsee tulevia joukkoliikenneosuuksia: ylin `Saapuu pysäkille` -kortti näyttää pysäkin nimen ja koodin, linjan, suunnan sekä reaaliaikaisen saapumisajan minuutteina. Sen alla näytetään odotetun osuuden pysäkkilista sekä matkan loput osuudet (harmaa reunus = odotus tai kävely, sininen reunus = jatkolinja) kohteeseen asti.
 - `Edellinen lähtö: HH.MM` näytetään vain, jos saman linjan edellinen vuoro on aikataulunsa tai reaaliaikatietonsa perusteella yhä ehdittävä.
 - `Muokkaa` avaa matkojen lisäys- ja poistonäkymän (3.2).
@@ -254,7 +254,7 @@ Matkan seurannassa on neljä tilaa: `yleisnäkymä` (ei aktiivista osumaa), `odo
 2. Tunnistetaan käyttäjän tila puhtaassa tilakoneessa yhdistämällä:
    - Ajoneuvon reaaliaikainen sijainti (`vehiclePosition`) vs. käyttäjän sijainti
    - Käyttäjän etäisyys reitin pysäkkeihin sekä kahden peräkkäisen pysäkin väliseen viivaan (pysäkkiväliin) yhdistettynä siihen, osuuko nykyinen kellonaika kyseisen osuuden aikataulu- tai reaaliaikaikkunaan
-   - Odotustila lähtö- tai vaihtopysäkillä (säde ≤ 150 m) sekä maaliin saapuminen.
+   - Odotustila lähtö- tai vaihtopysäkillä (säde ≤ 150 m) sekä päätepysäkille saapuminen.
 3. Pysäkki- ja tilavalinnassa estetään näkymän edestakainen hyppiminen (hystereesi): kun pysäkki on kerran ohitettu, eteneminen lukitaan vain eteenpäin, eikä seuraavaan pysäkkiin vaihdeta ennen kuin uusi pysäkki on selvästi lähempänä ja sopii aikatauluun. Lisäksi lyhyen GPS-katkon aikana aktiivinen ajoneuvo-osuus pidetään hetken lukittuna.
 4. Tuloksena tunnistetaan esim., että käyttäjä on bussissa `530`, ja saadaan sen poistumis-/vaihtopysäkki (`Iskostie`) sekä arvioitu saapumisaika.
 
