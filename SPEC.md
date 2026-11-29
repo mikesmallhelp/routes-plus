@@ -268,7 +268,7 @@ Matkan seurannassa on neljä tilaa: `yleisnäkymä` (ei aktiivista osumaa), `odo
 ## 6. Rajapinnat (API-reitit ja Digitransit)
 Kaikki Digitransit-kutsut tehdään palvelimen API-reittien kautta, jotta `DIGITRANSIT_API_KEY` ei koskaan vuoda selaimeen.
 
-- **Digitransit Routing v2:** `planConnection` (käytetään `Leg.stopCalls` pysäkkikohtaisiin aikataulu- ja reaaliaikatietoihin suoraan ilman etäisyysinterpolointia sekä `pattern.vehiclePositions` ajoneuvon sijaintiin), `stop.stoptimesForServiceDate` (pysäkin seuraavat ja edelliset lähdöt).
+- **Digitransit Routing v2:** `planConnection` (haetaan osuuden jokaisen pysäkin tarkat aikataulu- ja reaaliajat suoraan `Leg.stopCalls`-kentästä sen sijaan, että välipysäkkien aikoja arvioitaisiin matkan pituuden mukaan, sekä `pattern.vehiclePositions` ajoneuvon sijaintiin), `stop.stoptimesForServiceDate` (pysäkin seuraavat ja edelliset lähdöt).
 - **Digitransit Geocoding v1:** `/autocomplete` (kirjoituskenttien HSL-kuntarajattu haku), `/search` (tarkka osoite- ja pysäkkigeokoodaus).
 - **Sisäiset API-reitit:**
   - `/api/auth/[...nextauth]` – Google OAuth -kirjautuminen ja istunnonhallinta
