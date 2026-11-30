@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { mapStopCalls, parseIsoDurationSeconds } from "@/lib/digitransit";
 import {
   filterConnections,
+  filterContinuationConnections,
   getRemainingRequiredVehicles,
+  pickWaitingContinuation,
 } from "@/lib/journey/filters";
 import { summarizeCompletedLegs } from "@/lib/journey/past-legs";
 import { buildVisibleStopEntries } from "@/lib/journey/stop-list";
@@ -148,6 +150,62 @@ describe("Filters and summaries", () => {
         ["530"]
       )
     ).toEqual(["560"]);
+    expect(
+      filterContinuationConnections(
+        [c1, c2],
+        { includedVehicles: ["530", "560"], excludedVehicles: ["247"], filterMode: "AND" },
+        ["530"]
+      )
+    ).toEqual([c1]);
+    expect(
+      filterContinuationConnections(
+        [c1, c2],
+        { includedVehicles: ["530", "999"], excludedVehicles: ["247"], filterMode: "OR" },
+        []
+      )
+    ).toEqual([c1]);
+  });
+
+  it("picks the earliest catchable waiting-stop continuation (16:18 over 16:28)", () => {
+    const iskostieCoords = { latitude: 60.262, longitude: 24.85 };
+    const nowMs = new Date("2026-11-30T16:15:00Z").getTime();
+
+    const earlier560 = makeTransitLeg("560", "Rastila (M)", [
+      makeStop("Iskostie", "V1597", 60.262, 24.85, "2026-11-30T16:18:00Z"),
+      makeStop("Myyrmäen asema", "V1598", 60.265, 24.86, "2026-11-30T16:19:00Z"),
+    ]);
+    const later560 = makeTransitLeg("560", "Rastila (M)", [
+      makeStop("Iskostie", "V1597", 60.262, 24.85, "2026-11-30T16:28:00Z"),
+      makeStop("Myyrmäen asema", "V1598", 60.265, 24.86, "2026-11-30T16:29:00Z"),
+    ]);
+    const far560 = makeTransitLeg("560", "Rastila (M)", [
+      makeStop("Muu pysäkki", "V9999", 60.28, 24.89, "2026-11-30T16:16:00Z"),
+      makeStop("Myyrmäen asema", "V1598", 60.265, 24.86, "2026-11-30T16:22:00Z"),
+    ]);
+
+    const cEarlier: Connection = {
+      start: "2026-11-30T16:18:00Z",
+      end: "2026-11-30T16:46:00Z",
+      legs: [earlier560],
+    };
+    const cLater: Connection = {
+      start: "2026-11-30T16:28:00Z",
+      end: "2026-11-30T16:56:00Z",
+      legs: [later560],
+    };
+    const cFar: Connection = {
+      start: "2026-11-30T16:16:00Z",
+      end: "2026-11-30T16:40:00Z",
+      legs: [far560],
+    };
+
+    const picked = pickWaitingContinuation(
+      [cLater, cFar, cEarlier],
+      iskostieCoords,
+      "560",
+      nowMs
+    );
+    expect(picked).toBe(cEarlier);
   });
 
   it("summarizes Matkustettu legs up to 2 with omitted middle indicator", () => {
@@ -224,6 +282,16 @@ describe("Journey state machine", () => {
     expect(state?.mode).toBe("waiting");
     expect(state?.upcomingArrival?.routeShortName).toBe("530");
     expect(state?.completedLegs).toHaveLength(1);
+  });
+
+  it("does not trigger on-vehicle when standing stationary at boarding stop 0 just after departure", () => {
+    const state = detectJourneyState(
+      [conn],
+      60.215,
+      24.655,
+      new Date("2026-11-29T12:25:25Z")
+    );
+    expect(state?.mode).not.toBe("on-vehicle");
   });
 
   it("detects on-vehicle with exitStop and keeps forward stop lock", () => {

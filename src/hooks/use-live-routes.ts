@@ -6,6 +6,7 @@ import {
   dedupeConnections,
   filterConnections,
   filterConnectionsForDetection,
+  filterContinuationConnections,
   getRemainingRequiredVehicles,
 } from "@/lib/journey/filters";
 
@@ -14,6 +15,10 @@ const CURRENT_ITINERARIES = 20;
 const CONTINUATION_ITINERARIES = 40;
 const PAST_OFFSETS_MINUTES = [120, 90, 60, 30];
 const PAST_ITINERARIES = 25;
+
+// Keep waiting-stop Phase 2 connections available for Phase 1 detection even after
+// the user boards that earlier departure and Phase 2 switches to the exit stop.
+const waitingContinuationCache = new Map<string, Connection[]>();
 
 async function fetchRoutesAt(
   origin: Coordinates,
@@ -101,24 +106,34 @@ export function useLiveContinuation(
   dateTime: string | null
 ) {
   const required = getRemainingRequiredVehicles(trip, completedVehicles);
+  const completedKey =
+    trip.filterMode === "AND"
+      ? required.join(",")
+      : completedVehicles.join(",");
   const originKey = origin
     ? `${origin.latitude.toFixed(4)},${origin.longitude.toFixed(4)}`
     : null;
   const key =
     originKey && dateTime
-      ? `live-continuation-${trip.id}-${originKey}-${dateTime}-${required.join(",")}`
+      ? `live-continuation-${trip.id}-${originKey}-${dateTime}-${trip.filterMode}-${completedKey}`
       : null;
 
   const { data, error, isLoading, isValidating } = useSWR(
     key,
     async () => {
+      const resolvedDateTime =
+        dateTime === "now" ? new Date().toISOString() : dateTime!;
       const conns = await fetchRoutesAt(
         origin!,
         trip.destinationCoords,
         CONTINUATION_ITINERARIES,
-        dateTime!
+        resolvedDateTime
       );
-      return filterConnections(conns, required, trip.excludedVehicles, "AND");
+      const filtered = filterContinuationConnections(conns, trip, completedVehicles);
+      if (dateTime === "now") {
+        waitingContinuationCache.set(trip.id, filtered);
+      }
+      return filtered;
     },
     {
       refreshInterval: REFRESH_INTERVAL_MS,
@@ -127,8 +142,14 @@ export function useLiveContinuation(
     }
   );
 
+  const waitingDetectionConnections =
+    dateTime === "now"
+      ? data ?? waitingContinuationCache.get(trip.id) ?? []
+      : waitingContinuationCache.get(trip.id) ?? [];
+
   return {
     connections: data ?? [],
+    waitingDetectionConnections,
     error,
     isLoading,
     isValidating,

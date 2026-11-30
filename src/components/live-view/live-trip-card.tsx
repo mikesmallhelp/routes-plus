@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { Connection, Coordinates, JourneyState, Leg, SavedTrip } from "@/lib/types";
+import type {
+  Connection,
+  Coordinates,
+  JourneyState,
+  Leg,
+  SavedTrip,
+  UpcomingArrival,
+} from "@/lib/types";
+import { dedupeConnections, pickWaitingContinuation } from "@/lib/journey/filters";
 import {
   createDetectionMemory,
   detectJourneyState,
@@ -42,9 +50,13 @@ function ArrivalCard({ hasRemainingWalk }: { hasRemainingWalk: boolean }) {
 function ContinuationChain({
   legs,
   startAnchorTime,
+  startAnchorName,
+  destinationLabel,
 }: {
   legs: Leg[];
   startAnchorTime: string;
+  startAnchorName?: string;
+  destinationLabel?: string;
 }) {
   const firstTransit = legs.find((l) => l.mode !== "WALK");
   const waitEndTime =
@@ -62,13 +74,22 @@ function ContinuationChain({
           endTime={waitEndTime}
         />
       )}
-      {legs.map((leg, i) =>
-        leg.mode === "WALK" ? (
-          <WalkLegCard key={`cont-walk-${i}`} leg={leg} />
-        ) : (
-          <UpcomingTripCard key={`cont-transit-${i}`} leg={leg} />
-        )
-      )}
+      {legs.map((leg, i) => {
+        if (leg.mode === "WALK") {
+          const prev = i > 0 ? legs[i - 1] : null;
+          const prevStopName =
+            prev?.to.stop?.name ?? prev?.to.name ?? startAnchorName;
+          return (
+            <WalkLegCard
+              key={`cont-walk-${i}`}
+              leg={leg}
+              fallbackFromName={prevStopName}
+              fallbackToName={destinationLabel}
+            />
+          );
+        }
+        return <UpcomingTripCard key={`cont-transit-${i}`} leg={leg} />;
+      })}
     </>
   );
 }
@@ -87,14 +108,69 @@ export function LiveTripCard({
     key: string;
     memory: DetectionMemory;
     journeyState: JourneyState | null;
+    activeConnection: Connection | null;
   }>(() => ({
     key: "",
     memory: createDetectionMemory(),
     journeyState: null,
+    activeConnection: null,
   }));
 
+  const journeyState = detection.journeyState;
+  const activeConnection = detection.activeConnection;
+  const currentLeg =
+    journeyState && activeConnection
+      ? activeConnection.legs[journeyState.legIndex] ?? null
+      : null;
+
+  // Phase 2:
+  // - on-vehicle: query from alighting/exit stop at its estimated arrival time
+  // - waiting: query from the waiting stop at "now" so earlier catchable departures appear as primary
+  const continuationAnchor = useMemo(() => {
+    if (!journeyState || !currentLeg) return null;
+    const completedVehicles = journeyState.completedLegs
+      .map((l) => l.trip?.routeShortName)
+      .filter((v): v is string => Boolean(v));
+
+    if (journeyState.mode === "on-vehicle" && journeyState.exitStop) {
+      return {
+        origin: journeyState.exitStop.coords,
+        dateTime: journeyState.exitStop.arrivalTime,
+        completedVehicles: [
+          ...completedVehicles,
+          ...(currentLeg.trip?.routeShortName ? [currentLeg.trip.routeShortName] : []),
+        ],
+      };
+    }
+    if (journeyState.mode === "waiting") {
+      return {
+        origin: { latitude: currentLeg.from.lat, longitude: currentLeg.from.lon },
+        dateTime: "now",
+        completedVehicles,
+      };
+    }
+    return null;
+  }, [journeyState, currentLeg]);
+
+  const {
+    connections: continuationConnections,
+    waitingDetectionConnections,
+    isLoading: isContinuationLoading,
+    error: continuationError,
+  } = useLiveContinuation(
+    trip,
+    continuationAnchor?.origin ?? null,
+    continuationAnchor?.completedVehicles ?? [],
+    continuationAnchor?.dateTime ?? null
+  );
+
+  const allDetectionConnections = useMemo(
+    () => dedupeConnections([...detectionConnections, ...waitingDetectionConnections]),
+    [detectionConnections, waitingDetectionConnections]
+  );
+
   const detectionKey = userPos
-    ? `${userPos.latitude.toFixed(5)},${userPos.longitude.toFixed(5)},${now},${detectionConnections.length}`
+    ? `${userPos.latitude.toFixed(5)},${userPos.longitude.toFixed(5)},${now},${allDetectionConnections.length}`
     : "no-pos";
 
   if (detection.key !== detectionKey) {
@@ -103,9 +179,9 @@ export function LiveTripCard({
       activeLegAt: new Map(detection.memory.activeLegAt),
     };
     const nextState =
-      userPos && detectionConnections.length > 0
+      userPos && allDetectionConnections.length > 0
         ? detectJourneyState(
-            detectionConnections,
+            allDetectionConnections,
             userPos.latitude,
             userPos.longitude,
             new Date(now),
@@ -116,81 +192,82 @@ export function LiveTripCard({
       key: detectionKey,
       memory: nextMemory,
       journeyState: nextState,
+      activeConnection: nextState
+        ? allDetectionConnections[nextState.connectionIndex] ?? null
+        : null,
     });
   }
-
-  const journeyState = detection.journeyState;
 
   useEffect(() => {
     onJourneyStateChange(trip.id, journeyState?.matchDistance ?? null);
   }, [onJourneyStateChange, trip.id, journeyState]);
 
-  const activeConnection = journeyState
-    ? detectionConnections[journeyState.connectionIndex] ?? null
-    : null;
-  const currentLeg =
-    journeyState && activeConnection
-      ? activeConnection.legs[journeyState.legIndex] ?? null
-      : null;
-
-  // Phase 2: When on-vehicle or waiting for a leg that continues onward,
-  // re-query from that leg's alighting/transfer stop at its estimated arrival time.
-  const continuationAnchor = useMemo(() => {
-    if (!journeyState || !currentLeg) return null;
-    if (journeyState.mode === "on-vehicle" && journeyState.exitStop) {
-      return {
-        origin: journeyState.exitStop.coords,
-        dateTime: journeyState.exitStop.arrivalTime,
-        completedVehicles: [
-          ...journeyState.completedLegs
-            .map((l) => l.trip?.routeShortName)
-            .filter((v): v is string => Boolean(v)),
-          ...(currentLeg.trip?.routeShortName ? [currentLeg.trip.routeShortName] : []),
-        ],
-      };
-    }
-    if (journeyState.mode === "waiting" && activeConnection) {
-      const hasLaterTransit = activeConnection.legs
-        .slice(journeyState.legIndex + 1)
-        .some((l) => l.mode !== "WALK" && l.trip !== null);
-      if (!hasLaterTransit) return null;
-      return {
-        origin: { latitude: currentLeg.to.lat, longitude: currentLeg.to.lon },
-        dateTime: currentLeg.end.estimated?.time ?? currentLeg.end.scheduledTime,
-        completedVehicles: [
-          ...journeyState.completedLegs
-            .map((l) => l.trip?.routeShortName)
-            .filter((v): v is string => Boolean(v)),
-          ...(currentLeg.trip?.routeShortName ? [currentLeg.trip.routeShortName] : []),
-        ],
-      };
-    }
-    return null;
-  }, [journeyState, currentLeg, activeConnection]);
-
-  const {
-    connections: continuationConnections,
-    isLoading: isContinuationLoading,
-    error: continuationError,
-  } = useLiveContinuation(
-    trip,
-    continuationAnchor?.origin ?? null,
-    continuationAnchor?.completedVehicles ?? [],
-    continuationAnchor?.dateTime ?? null
-  );
-
   const bestContinuation: Connection | null = useMemo(() => {
-    if (continuationConnections.length === 0) return null;
+    if (journeyState?.mode !== "on-vehicle" || continuationConnections.length === 0) {
+      return null;
+    }
     return continuationConnections.reduce((earliest, c) =>
       new Date(c.end).getTime() < new Date(earliest.end).getTime() ? c : earliest
     );
-  }, [continuationConnections]);
+  }, [journeyState?.mode, continuationConnections]);
 
   const continuationLegs = useMemo(() => {
     if (!bestContinuation) return [];
     const legs = bestContinuation.legs;
     return legs[0]?.mode === "WALK" && legs.length > 1 ? legs.slice(1) : legs;
   }, [bestContinuation]);
+
+  const bestWaitingConnection = useMemo(() => {
+    if (journeyState?.mode !== "waiting" || !currentLeg) return null;
+    return pickWaitingContinuation(
+      continuationConnections,
+      { latitude: currentLeg.from.lat, longitude: currentLeg.from.lon },
+      currentLeg.trip?.routeShortName,
+      now
+    );
+  }, [journeyState?.mode, currentLeg, continuationConnections, now]);
+
+  const waitingFirstTransitIdx = bestWaitingConnection
+    ? bestWaitingConnection.legs.findIndex((l) => l.mode !== "WALK" && l.trip !== null)
+    : -1;
+  const effectiveWaitingLeg =
+    waitingFirstTransitIdx >= 0
+      ? bestWaitingConnection!.legs[waitingFirstTransitIdx]
+      : currentLeg;
+
+  const effectiveWaitingArrival: UpcomingArrival | undefined = useMemo(() => {
+    if (journeyState?.mode !== "waiting") return undefined;
+    if (!effectiveWaitingLeg?.trip) return journeyState.upcomingArrival;
+    const startIso =
+      effectiveWaitingLeg.start.estimated?.time ?? effectiveWaitingLeg.start.scheduledTime;
+    return {
+      routeShortName: effectiveWaitingLeg.trip.routeShortName,
+      headsign: effectiveWaitingLeg.trip.tripHeadsign,
+      mode: effectiveWaitingLeg.mode,
+      stopName: effectiveWaitingLeg.from.stop?.name ?? effectiveWaitingLeg.from.name,
+      stopCode: effectiveWaitingLeg.from.stop?.code ?? "",
+      stopGtfsId: effectiveWaitingLeg.from.stop?.gtfsId,
+      minutesUntil: Math.max(
+        0,
+        Math.round((new Date(startIso).getTime() - now) / 60_000)
+      ),
+      scheduledTime: effectiveWaitingLeg.start.scheduledTime,
+      realtimeTime: effectiveWaitingLeg.start.estimated?.time,
+      delaySeconds: effectiveWaitingLeg.start.estimated?.delaySeconds,
+    };
+  }, [journeyState, effectiveWaitingLeg, now]);
+
+  const waitingTailLegs = useMemo(() => {
+    if (journeyState?.mode !== "waiting") return [];
+    if (waitingFirstTransitIdx >= 0 && bestWaitingConnection) {
+      return bestWaitingConnection.legs.slice(waitingFirstTransitIdx + 1);
+    }
+    return activeConnection ? activeConnection.legs.slice(journeyState.legIndex + 1) : [];
+  }, [journeyState, waitingFirstTransitIdx, bestWaitingConnection, activeConnection]);
+
+  const waitingTailAnchorTime = effectiveWaitingLeg
+    ? effectiveWaitingLeg.end.estimated?.time ?? effectiveWaitingLeg.end.scheduledTime
+    : null;
 
   return (
     <div className="space-y-3">
@@ -259,28 +336,24 @@ export function LiveTripCard({
         <div className="space-y-2">
           <PastLegsCard completedLegs={journeyState.completedLegs} />
 
-          {journeyState.mode === "waiting" && journeyState.upcomingArrival && currentLeg && (
+          {journeyState.mode === "waiting" &&
+            effectiveWaitingArrival &&
+            effectiveWaitingLeg && (
             <>
               <UpcomingArrivals
-                arrival={journeyState.upcomingArrival}
+                arrival={effectiveWaitingArrival}
                 excludedVehicles={trip.excludedVehicles}
               />
-              <UpcomingTripCard leg={currentLeg} showPreviousDeparture />
-              {continuationLegs.length > 0 && continuationAnchor ? (
+              <UpcomingTripCard leg={effectiveWaitingLeg} showPreviousDeparture />
+              {waitingTailLegs.length > 0 && waitingTailAnchorTime && (
                 <ContinuationChain
-                  legs={continuationLegs}
-                  startAnchorTime={continuationAnchor.dateTime}
+                  legs={waitingTailLegs}
+                  startAnchorTime={waitingTailAnchorTime}
+                  startAnchorName={
+                    effectiveWaitingLeg.to.stop?.name ?? effectiveWaitingLeg.to.name
+                  }
+                  destinationLabel={trip.destinationLabel}
                 />
-              ) : (
-                activeConnection.legs
-                  .slice(journeyState.legIndex + 1)
-                  .map((leg, i) =>
-                    leg.mode === "WALK" ? (
-                      <WalkLegCard key={`wait-rem-walk-${i}`} leg={leg} />
-                    ) : (
-                      <UpcomingTripCard key={`wait-rem-transit-${i}`} leg={leg} />
-                    )
-                  )
               )}
             </>
           )}
@@ -302,6 +375,8 @@ export function LiveTripCard({
                 <ContinuationChain
                   legs={continuationLegs}
                   startAnchorTime={continuationAnchor.dateTime}
+                  startAnchorName={journeyState.exitStop?.name}
+                  destinationLabel={trip.destinationLabel}
                 />
               )}
             </>

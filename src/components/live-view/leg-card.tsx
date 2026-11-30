@@ -6,12 +6,22 @@ import { formatTime } from "@/lib/format";
 import { Card, CardContent } from "@/components/ui/card";
 import { VehicleIcon } from "@/components/vehicle-icon";
 
-export function WalkLegCard({ leg }: { leg: Leg }) {
-  const from = leg.from.stop?.name ?? leg.from.name;
-  const to = leg.to.stop?.name ?? leg.to.name;
-  const label = `Kävely: ${from === "Origin" ? "Lähtöpaikka" : from} → ${
-    to === "Destination" ? "Määränpää" : to
-  }`;
+export function WalkLegCard({
+  leg,
+  fallbackFromName,
+  fallbackToName,
+}: {
+  leg: Leg;
+  fallbackFromName?: string;
+  fallbackToName?: string;
+}) {
+  const rawFrom = leg.from.stop?.name ?? leg.from.name;
+  const rawTo = leg.to.stop?.name ?? leg.to.name;
+  const from =
+    rawFrom === "Origin" ? (fallbackFromName ?? "Lähtöpaikka") : rawFrom;
+  const to =
+    rawTo === "Destination" ? (fallbackToName ?? "Määränpää") : rawTo;
+  const label = `Kävely: ${from} → ${to}`;
 
   return (
     <Card className="w-full border-2 border-slate-300">

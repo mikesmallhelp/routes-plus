@@ -26,7 +26,11 @@ export function UpcomingArrivals({
     arrival.headsign
   );
 
-  const live = departures[0];
+  const arrivalScheduledMs = new Date(arrival.scheduledTime).getTime();
+  const live = departures.find(
+    (d) =>
+      Math.abs(new Date(d.scheduledTime).getTime() - arrivalScheduledMs) <= 90_000
+  );
   const display = live
     ? {
         routeShortName: live.routeShortName,

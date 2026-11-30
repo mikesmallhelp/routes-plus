@@ -312,9 +312,21 @@ export function detectActiveLeg(
         continue;
       }
 
-      // Stale-leg guard: standing at origin stop > 3 min after departure without vehicle match
-      if (vehicleDist === null && closestStop.index === 0) {
-        if ((nowMs - legStartMs) / 60_000 > 3) continue;
+      // Boarding-stop guard: if user is still standing at stop 0 and has not
+      // progressed toward stop 1, they are waiting at the stop rather than on-vehicle.
+      if (
+        closestStop.index === 0 &&
+        closestStop.distance <= WAITING_STOP_MAX_DISTANCE_M
+      ) {
+        const segProgress =
+          temporal?.stopIndex === 0
+            ? 0
+            : geometric?.segmentIndex === 0 && geometric.progress < 0.5
+              ? 0
+              : 1;
+        if (segProgress === 0 || (temporal === null && geometric === null)) {
+          continue;
+        }
       }
 
       let rawIdx = closestStop.index;

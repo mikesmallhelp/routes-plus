@@ -271,10 +271,11 @@ Matkan seurannassa on neljä tilaa: `yleisnäkymä` (ei aktiivista osumaa), `odo
 3. Pysäkki- ja tilavalinnassa estetään näkymän edestakainen hyppiminen (hystereesi): kun pysäkki on kerran ohitettu, eteneminen lukitaan vain eteenpäin, eikä seuraavaan pysäkkiin vaihdeta ennen kuin uusi pysäkki on selvästi lähempänä ja sopii aikatauluun. Lisäksi lyhyen GPS-katkon aikana aktiivinen ajoneuvo-osuus pidetään hetken lukittuna.
 4. Tuloksena tunnistetaan esim., että käyttäjä on bussissa `530`, ja saadaan sen poistumis-/vaihtopysäkki (`Iskostie`) sekä arvioitu saapumisaika.
 
-### Vaihe 2 – Jatkoreitin haku vaihtopysäkiltä eteenpäin
+### Vaihe 2 – Jatkoreitin haku vaihtopysäkiltä tai odotuspysäkiltä eteenpäin
 1. Kun vaihe 1 tunnistaa käyttäjän olevan kulkuvälineessä (`530`), käynnistetään toinen reittihaku (`planConnection`) osuuden poistumispysäkin koordinaateista (`Iskostie`) lopulliseen määränpäähän (`Talvelantie 6`) lähtöaikana poistumispysäkin reaaliaikainen saapumisaika.
-2. Jatkohaku palauttaa tarkan tulevan ketjun kyseiseltä pysäkiltä (esim. `Odotus: Iskostie`, bussi `560` ja loppukävely), mikä reagoi myöhästymisiin ja reittimuutoksiin ilman riippuvuutta alkuperäisen haun vanhoihin jatkoyhteyksiin. Huomioi, että kulkuvälineen vaihdoissa voi tulla kävely toiselle pysäkille, eli jatkohaun lähtöpiste on se pysäkki, jossa käyttäjä jää pois.
-3. Jatko-osuudet suodatetaan tiukasti tallennetun matkan liikennevälinevalintojen mukaan (`AND`-tilassa vaaditaan jäljellä olevat valitut linjat; poissuljetut linjat rajataan aina pois).
+2. Kun vaihe 1 tunnistaa käyttäjän olevan `odottaa pysäkillä` -tilassa, Vaihe 2 tarkistaa reitin suoraan odotuspysäkiltä nykyhetkestä (`now`) alkaen. Näin aiempi ehdittävä vuoro ja sen täsmällinen jatkoreitti nousevat ensisijaiseksi näytettäväksi ja seurattavaksi reitiksi, vaikka koko matkan haku olisi ehdottanut myöhempää lähtöä.
+3. Jatkohaku palauttaa tarkan tulevan ketjun kyseiseltä pysäkiltä (esim. `Odotus: Iskostie`, bussi `560` ja loppukävely), mikä reagoi myöhästymisiin ja reittimuutoksiin ilman riippuvuutta alkuperäisen haun vanhoihin jatkoyhteyksiin. Huomioi, että kulkuvälineen vaihdoissa voi tulla kävely toiselle pysäkille, eli jatkohaun lähtöpiste on se pysäkki, jossa käyttäjä jää pois.
+4. Jatko-osuudet suodatetaan tiukasti tallennetun matkan liikennevälinevalintojen mukaan (`AND`-tilassa vaaditaan jäljellä olevat valitut linjat; poissuljetut linjat rajataan aina pois).
 
 ---
 

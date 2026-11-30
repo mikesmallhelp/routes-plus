@@ -1,4 +1,5 @@
-import type { Connection, FilterMode, SavedTrip } from "../types";
+import { distanceMeters } from "../geo";
+import type { Connection, Coordinates, FilterMode, SavedTrip } from "../types";
 
 export function connectionKey(connection: Connection): string {
   const legs = connection.legs
@@ -69,4 +70,67 @@ export function getRemainingRequiredVehicles(
   if (trip.filterMode !== "AND") return [];
   const done = new Set(completedVehicles);
   return trip.includedVehicles.filter((v) => !done.has(v));
+}
+
+export function filterContinuationConnections(
+  connections: Connection[],
+  trip: Pick<SavedTrip, "includedVehicles" | "excludedVehicles" | "filterMode">,
+  completedVehicles: string[]
+): Connection[] {
+  if (trip.filterMode === "AND") {
+    const required = getRemainingRequiredVehicles(trip, completedVehicles);
+    return filterConnections(connections, required, trip.excludedVehicles, "AND");
+  }
+
+  const done = new Set(completedVehicles);
+  const hasCompletedIncluded = trip.includedVehicles.some((v) => done.has(v));
+  const included = hasCompletedIncluded ? [] : trip.includedVehicles;
+  return filterConnections(connections, included, trip.excludedVehicles, "OR");
+}
+
+const WAITING_CONTINUATION_MAX_DISTANCE_M = 150;
+
+export function pickWaitingContinuation(
+  connections: Connection[],
+  waitingStopCoords: Coordinates,
+  expectedRouteShortName: string | null | undefined,
+  nowMs: number
+): Connection | null {
+  let best: { connection: Connection; startMs: number; endMs: number } | null = null;
+
+  for (const conn of connections) {
+    const firstTransit = conn.legs.find((l) => l.mode !== "WALK" && l.trip !== null);
+    if (!firstTransit || !firstTransit.trip) continue;
+
+    if (
+      expectedRouteShortName &&
+      firstTransit.trip.routeShortName !== expectedRouteShortName
+    ) {
+      continue;
+    }
+
+    const dist = distanceMeters(
+      waitingStopCoords.latitude,
+      waitingStopCoords.longitude,
+      firstTransit.from.lat,
+      firstTransit.from.lon
+    );
+    if (dist > WAITING_CONTINUATION_MAX_DISTANCE_M) continue;
+
+    const startMs = new Date(
+      firstTransit.start.estimated?.time ?? firstTransit.start.scheduledTime
+    ).getTime();
+    if (startMs < nowMs) continue;
+
+    const endMs = new Date(conn.end).getTime();
+    if (
+      !best ||
+      startMs < best.startMs ||
+      (startMs === best.startMs && endMs < best.endMs)
+    ) {
+      best = { connection: conn, startMs, endMs };
+    }
+  }
+
+  return best?.connection ?? null;
 }

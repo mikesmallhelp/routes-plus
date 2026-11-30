@@ -1,0 +1,84 @@
+# Testisuunnitelma (`routes-plus`)
+
+## Esivalmistelut ja Chromium-etädebuggaus
+
+1. Varmista, että tietokannassa on tallennettu matka linjoilla `530` ja `560` (esim. `Nimismiehenpelto 4b → Talvelantie 6`, `Kaikki: 530, 560`).
+2. Avaa Chromium etädebuggaustilaan:
+   ```bash
+   chromium --remote-debugging-port=9222 --user-data-dir=/tmp/routes-plus-chrome-debug http://localhost:3000
+   ```
+3. Tarkista tarvittaessa, että etädebuggaus vastaa osoitteessa `http://localhost:9222/json/version`.
+4. Kirjaudu avautuvassa ikkunassa Google-tilillä (istunto säilyy profiilikansiossa `/tmp/routes-plus-chrome-debug`).
+5. Jokaisen testitapauksen kohdalla päivitä `.env.local`-tiedoston `NEXT_PUBLIC_MOCK_*`-asetukset ja käynnistä `pnpm dev` uudelleen, jotta ympäristömuuttujat tulevat voimaan.
+
+---
+
+## Testitapaukset
+
+### 1. Lehtimäki pysäkki
+
+```env
+# Lehtimäki
+NEXT_PUBLIC_MOCK_STOP=E6003
+```
+
+Tarkista käyttöliittymästä:
+- [ ] Päivitetty kellonaika on ennen bussin lähtöaikaa.
+- [ ] Odotetaan `530`-bussia Lehtimäessä.
+- [ ] Seuraavaksi avattuna on `530`-bussi.
+- [ ] Avatun `530`-bussin Lehtimäen pysäkkiaikataulu täsmää `Saapuu pysäkille` -kortin odotusaikaan.
+- [ ] `530`-bussin jälkeen Iskostiellä näkyy odotusaika.
+- [ ] `560`-bussi lähtee `530`-bussin jälkeen.
+- [ ] `530`-bussin saapumisaika Iskostielle + odotusaika = `560`-lähtöaika.
+- [ ] `560`-bussin jälkeen näkyy kävely, jonka alkuaika on sama kuin viimeiselle pysäkille saapumisaika.
+
+---
+
+### 2. 530-bussissa
+
+```env
+# Fallåker
+NEXT_PUBLIC_MOCK_VEHICLE_STOP_FIRST=E6311
+# Vapaalanpolku
+NEXT_PUBLIC_MOCK_VEHICLE_STOP_LAST=V1307
+```
+
+Tarkista käyttöliittymästä:
+- [ ] `530`-bussi avattuna `Matkalla`-tilassa.
+- [ ] Näkyy joku `530`-bussin pysäkki joko staattisena tai vilkkuvana vihreänä.
+- [ ] Näkyy odotusaika Iskostiellä.
+- [ ] `560` näkyy `530`:n jälkeen.
+- [ ] `530`-bussin saapumisaika Iskostielle + odotusaika = `560`-lähtöaika.
+- [ ] `560`-bussin jälkeen näkyy kävely, jonka alkuaika on sama kuin viimeiselle pysäkille saapumisaika.
+
+---
+
+### 3. Iskostien pysäkki
+
+```env
+# Iskostie
+NEXT_PUBLIC_MOCK_STOP=V1597
+```
+
+Tarkista käyttöliittymästä:
+- [ ] Päivitetty kellonaika on ennen bussin lähtöaikaa.
+- [ ] Odotetaan `560`-bussia Iskostiellä.
+- [ ] Seuraavaksi avattuna on `560`-bussi.
+- [ ] Avatun `560`-bussin Iskostien pysäkkiaikataulu täsmää `Saapuu pysäkille` -kortin odotusaikaan.
+- [ ] `560`-bussin jälkeen näkyy kävely, jonka alkuaika on sama kuin viimeiselle pysäkille saapumisaika.
+
+---
+
+### 4. 560-bussissa
+
+```env
+# Myyrmäen asema
+NEXT_PUBLIC_MOCK_VEHICLE_STOP_FIRST=V1565
+# Malmin sairaala
+NEXT_PUBLIC_MOCK_VEHICLE_STOP_LAST=H3266
+```
+
+Tarkista käyttöliittymästä:
+- [ ] `560`-bussi avattuna `Matkalla`-tilassa.
+- [ ] Näkyy joku `560`-bussin pysäkki joko staattisena tai vilkkuvana vihreänä.
+- [ ] `560`-bussin jälkeen näkyy kävely, jonka alkuaika on sama kuin viimeiselle pysäkille saapumisaika.
