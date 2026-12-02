@@ -59,6 +59,7 @@ export interface Leg {
   start: LegTimePoint;
   end: LegTimePoint;
   stopCalls: StopCall[];
+  geometry?: Coordinates[];
   trip: {
     gtfsId?: string;
     directionId?: string | null;

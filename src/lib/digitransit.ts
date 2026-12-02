@@ -1,3 +1,4 @@
+import { decodePolyline } from "./geo";
 import type {
   Connection,
   Coordinates,
@@ -95,6 +96,7 @@ query PlanConnection(
           }
           start { scheduledTime estimated { time delay } }
           end { scheduledTime estimated { time delay } }
+          legGeometry { points }
           stopCalls {
             stopLocation {
               ... on Stop { gtfsId code name lat lon }
@@ -166,6 +168,7 @@ interface RawLeg {
   to: Leg["to"];
   start: { scheduledTime: string; estimated?: { time: string; delay?: string | null } | null };
   end: { scheduledTime: string; estimated?: { time: string; delay?: string | null } | null };
+  legGeometry?: { points?: string | null } | null;
   stopCalls?: RawStopCall[] | null;
   trip: {
     gtfsId?: string;
@@ -275,6 +278,9 @@ export function mapRawConnection(raw: RawConnection): Connection {
           : null,
       },
       stopCalls: mapStopCalls(leg.stopCalls),
+      geometry: leg.legGeometry?.points
+        ? decodePolyline(leg.legGeometry.points)
+        : undefined,
       trip: leg.trip
         ? {
             gtfsId: leg.trip.gtfsId,

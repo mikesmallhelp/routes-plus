@@ -1,7 +1,12 @@
-import { distanceMeters, projectPointToSegment } from "../geo";
+import {
+  distanceMeters,
+  mapStopsToGeometryIndices,
+  projectPointToStopSegment,
+} from "../geo";
 import type {
   ActiveLeg,
   Connection,
+  Coordinates,
   JourneyState,
   Leg,
   StopCall,
@@ -84,7 +89,13 @@ function findClosestStop(stops: StopCall[], userLat: number, userLon: number) {
   return { index: minIdx, distance: minDist };
 }
 
-function findClosestSegment(stops: StopCall[], userLat: number, userLon: number) {
+function findClosestSegment(
+  stops: StopCall[],
+  userLat: number,
+  userLon: number,
+  geometry?: Coordinates[],
+  stopGeomIndices?: number[]
+) {
   if (stops.length < 2) return null;
   let best: {
     segmentIndex: number;
@@ -94,13 +105,13 @@ function findClosestSegment(stops: StopCall[], userLat: number, userLon: number)
   } | null = null;
 
   for (let i = 0; i < stops.length - 1; i++) {
-    const proj = projectPointToSegment(
+    const proj = projectPointToStopSegment(
       userLat,
       userLon,
-      stops[i].lat,
-      stops[i].lon,
-      stops[i + 1].lat,
-      stops[i + 1].lon
+      stops,
+      i,
+      geometry,
+      stopGeomIndices
     );
     if (!best || proj.distance < best.distance) {
       best = { segmentIndex: i, ...proj };
@@ -131,7 +142,9 @@ function getTemporalSegmentMatch(
   stops: StopCall[],
   userLat: number,
   userLon: number,
-  nowMs: number
+  nowMs: number,
+  geometry?: Coordinates[],
+  stopGeomIndices?: number[]
 ): { distance: number; stopIndex: number; approaching: boolean } | null {
   if (stops.length < 2) return null;
   for (let i = 0; i < stops.length - 1; i++) {
@@ -139,13 +152,13 @@ function getTemporalSegmentMatch(
     const t1 = getStopTimeMs(stops[i + 1]);
     if (nowMs < t0 || nowMs > t1) continue;
 
-    const proj = projectPointToSegment(
+    const proj = projectPointToStopSegment(
       userLat,
       userLon,
-      stops[i].lat,
-      stops[i].lon,
-      stops[i + 1].lat,
-      stops[i + 1].lon
+      stops,
+      i,
+      geometry,
+      stopGeomIndices
     );
     if (proj.distance > TEMPORAL_SEGMENT_MAX_DISTANCE_M) return null;
 
@@ -279,17 +292,29 @@ export function detectActiveLeg(
       const stops = getLegStops(leg);
       if (stops.length === 0) continue;
 
+      const stopGeomIndices =
+        leg.geometry && leg.geometry.length >= 2
+          ? mapStopsToGeometryIndices(stops, leg.geometry)
+          : undefined;
+
       const vehicleDist = getVehicleMatchDistance(leg, userLat, userLon, nowMs);
       const closestStop = findClosestStop(stops, userLat, userLon);
       const rawTemporal =
         vehicleDist === null
-          ? getTemporalSegmentMatch(stops, userLat, userLon, nowMs)
+          ? getTemporalSegmentMatch(
+              stops,
+              userLat,
+              userLon,
+              nowMs,
+              leg.geometry,
+              stopGeomIndices
+            )
           : null;
       const temporal =
         closestStop.distance > STOP_PROXIMITY_OVERRIDE_M ? rawTemporal : null;
       const closestSeg =
         vehicleDist === null && temporal === null
-          ? findClosestSegment(stops, userLat, userLon)
+          ? findClosestSegment(stops, userLat, userLon, leg.geometry, stopGeomIndices)
           : null;
       const geometric =
         closestSeg &&
@@ -438,7 +463,7 @@ export function detectActiveLeg(
           connectionIndex: ci,
           legIndex: li,
           matchDistance: MAX_STOP_DISTANCE_M,
-          approaching: false,
+          approaching: prevStop?.approaching ?? false,
         };
       }
     }
@@ -498,7 +523,10 @@ export function detectJourneyState(
   if (active) {
     const conn = connections[active.connectionIndex];
     const currentIdx = active.stops.findIndex((s) => s.status === "current");
-    const isAtFinalStop = currentIdx === active.stops.length - 1 && currentIdx >= 0;
+    const isAtFinalStop =
+      !active.approaching &&
+      currentIdx === active.stops.length - 1 &&
+      currentIdx >= 0;
     const nextTransitIdx = conn.legs.findIndex(
       (l, idx) => idx > active.legIndex && isTransitLeg(l)
     );

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mapStopCalls, parseIsoDurationSeconds } from "@/lib/digitransit";
+import { decodePolyline } from "@/lib/geo";
 import {
   filterConnections,
   filterContinuationConnections,
@@ -94,6 +95,15 @@ describe("Digitransit helpers", () => {
     expect(parseIsoDurationSeconds("PT7M")).toBe(420);
     expect(parseIsoDurationSeconds("-PT2M30S")).toBe(-150);
     expect(parseIsoDurationSeconds(null)).toBeUndefined();
+  });
+
+  it("decodes Google-encoded polyline strings", () => {
+    const pts = decodePolyline("_p~iF~ps|U_ulLnnqC_mqNvxq`@");
+    expect(pts).toHaveLength(3);
+    expect(pts[0].latitude).toBeCloseTo(38.5, 4);
+    expect(pts[0].longitude).toBeCloseTo(-120.2, 4);
+    expect(pts[2].latitude).toBeCloseTo(43.252, 3);
+    expect(pts[2].longitude).toBeCloseTo(-126.453, 3);
   });
 
   it("maps stopCalls using departure on first stop and arrival on subsequent stops", () => {
@@ -403,6 +413,66 @@ describe("Journey state machine", () => {
     );
     expect(state?.mode).toBe("waiting");
     expect(state?.upcomingArrival?.routeShortName).toBe("560");
+  });
+
+  it("keeps approaching=true continuously along a curved legGeometry segment and in graceLeg", () => {
+    const mem = createDetectionMemory();
+    const stopA = makeStop("Station A", "S1", 60.2186, 24.8968, "2026-12-02T20:00:00Z");
+    const stopB = makeStop("Station B", "S2", 60.2194, 24.8131, "2026-12-02T20:05:00Z");
+
+    // Curved polyline bending ~550m north of the straight chord between A and B
+    const curvedGeometry = [
+      { latitude: 60.2186, longitude: 24.8968 },
+      { latitude: 60.2225, longitude: 24.875 },
+      { latitude: 60.224, longitude: 24.855 },
+      { latitude: 60.223, longitude: 24.835 },
+      { latitude: 60.2194, longitude: 24.8131 },
+    ];
+
+    const curvedLeg: Leg = {
+      ...makeTransitLeg("U", "Kirkkonummi", [stopA, stopB]),
+      mode: "RAIL",
+      geometry: curvedGeometry,
+    };
+    const curvedConn: Connection = {
+      start: "2026-12-02T20:00:00Z",
+      end: "2026-12-02T20:05:00Z",
+      legs: [curvedLeg],
+    };
+
+    // Past midpoint, at the peak of the ~550m curve -> still approaching=true
+    const sCurve = detectJourneyState(
+      [curvedConn],
+      60.2232,
+      24.84,
+      new Date("2026-12-02T20:03:00Z"),
+      mem
+    );
+    expect(sCurve?.mode).toBe("on-vehicle");
+    expect(sCurve?.activeLeg?.stops[1].status).toBe("current");
+    expect(sCurve?.activeLeg?.approaching).toBe(true);
+
+    // Brief GPS dropout (> 400m off track) triggers graceLeg -> must preserve approaching=true
+    const sGrace = detectJourneyState(
+      [curvedConn],
+      60.23,
+      24.84,
+      new Date("2026-12-02T20:03:20Z"),
+      mem
+    );
+    expect(sGrace?.mode).toBe("on-vehicle");
+    expect(sGrace?.activeLeg?.approaching).toBe(true);
+
+    // Arriving within 80m of final Station B -> arrived (approaching=false)
+    const sArrived = detectJourneyState(
+      [curvedConn],
+      60.2194,
+      24.8135,
+      new Date("2026-12-02T20:04:50Z"),
+      mem
+    );
+    expect(sArrived?.mode).toBe("arrived");
+    expect(sArrived?.activeLeg?.approaching).toBe(false);
   });
 
   it("detects arrived at final transit stop with remaining walk", () => {
