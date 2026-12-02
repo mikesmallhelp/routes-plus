@@ -13,8 +13,9 @@ import {
 const REFRESH_INTERVAL_MS = 30_000;
 const CURRENT_ITINERARIES = 20;
 const CONTINUATION_ITINERARIES = 40;
-const PAST_OFFSETS_MINUTES = [120, 90, 60, 30];
+const PAST_OFFSETS_MINUTES = [120, 90, 60, 30, 15];
 const PAST_ITINERARIES = 25;
+const WAITING_QUERY_LOOKBACK_MS = 5 * 60_000;
 
 // Keep waiting-stop Phase 2 connections available for Phase 1 detection even after
 // the user boards that earlier departure and Phase 2 switches to the exit stop.
@@ -122,7 +123,9 @@ export function useLiveContinuation(
     key,
     async () => {
       const resolvedDateTime =
-        dateTime === "now" ? new Date().toISOString() : dateTime!;
+        dateTime === "now"
+          ? new Date(Date.now() - WAITING_QUERY_LOOKBACK_MS).toISOString()
+          : dateTime!;
       const conns = await fetchRoutesAt(
         origin!,
         trip.destinationCoords,

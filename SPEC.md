@@ -263,7 +263,7 @@ Esimerkissä: tallennettu matka `Kivilammentie 1 → Talvelantie 6`, käyttäjä
 Matkan seurannassa on neljä tilaa: `yleisnäkymä` (ei aktiivista osumaa), `odottaa pysäkillä`, `ajoneuvossa` ja `päätepysäkillä` (viimeisellä joukkoliikennepysäkillä, jolloin näytetään `Saavuit viimeiselle pysäkille.` sekä mahdollinen loppukävely). Tila päätellään selkeässä tilakoneessa ilman monimutkaisia fallback-polkuja. Jos selaimen sijaintia ei saada (lupa evätty tai virhe), näytetään selkeä virheilmoitus `Sijaintia ei saatavilla`.
 
 ### Vaihe 1 – Menneen ja nykyisen osuuden tunnistus
-1. Haetaan matkalle reittivaihtoehdot sekä historiasta (`-120, -90, -60, -30 min`) että nykyhetkestä (`planConnection`), esim. `Kävely → 247 → 530 (vaihto Ikea Espoo) → 560 (vaihto Iskostie) → Kävely`. Historiallinen haku tarvitaan, koska nykyhetken haku ei palauta jo liikkeellä olevia vuoroja.
+1. Haetaan matkalle reittivaihtoehdot sekä historiasta (`-120, -90, -60, -30, -15 min`) että nykyhetkestä (`planConnection`), esim. `Kävely → 247 → 530 (vaihto Ikea Espoo) → 560 (vaihto Iskostie) → Kävely`. Historiallinen haku tarvitaan, koska nykyhetken haku ei palauta jo liikkeellä olevia vuoroja.
 2. Tunnistetaan käyttäjän tila puhtaassa tilakoneessa yhdistämällä:
    - Ajoneuvon reaaliaikainen sijainti (`vehiclePosition`) vs. käyttäjän sijainti
    - Käyttäjän etäisyys reitin pysäkkeihin sekä kahden peräkkäisen pysäkin väliseen viivaan (pysäkkiväliin) yhdistettynä siihen, osuuko nykyinen kellonaika kyseisen osuuden aikataulu- tai reaaliaikaikkunaan

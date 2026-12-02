@@ -89,6 +89,7 @@ export function filterContinuationConnections(
 }
 
 const WAITING_CONTINUATION_MAX_DISTANCE_M = 150;
+const WAITING_DEPARTURE_GRACE_MS = 60_000;
 
 export function pickWaitingContinuation(
   connections: Connection[],
@@ -120,7 +121,7 @@ export function pickWaitingContinuation(
     const startMs = new Date(
       firstTransit.start.estimated?.time ?? firstTransit.start.scheduledTime
     ).getTime();
-    if (startMs < nowMs) continue;
+    if (startMs < nowMs - WAITING_DEPARTURE_GRACE_MS) continue;
 
     const endMs = new Date(conn.end).getTime();
     if (

@@ -23,6 +23,8 @@ const AT_STOP_DISTANCE_M = 80;
 const STOP_STATE_MAX_AGE_MS = 30 * 60_000;
 const ACTIVE_LEG_GRACE_MS = 90_000;
 const ARRIVAL_GRACE_MS = 45 * 60_000;
+const WAITING_DEPARTURE_GRACE_MS = 60_000;
+const BOARDING_DEPARTURE_MIN_DISTANCE_M = 40;
 
 export interface DetectionMemory {
   stopIndexByLeg: Map<string, { index: number; approaching: boolean; updatedAt: number }>;
@@ -290,7 +292,10 @@ export function detectActiveLeg(
           ? findClosestSegment(stops, userLat, userLon)
           : null;
       const geometric =
-        closestSeg && closestSeg.distance <= GEOMETRIC_SEGMENT_MAX_DISTANCE_M
+        closestSeg &&
+        closestSeg.distance <= GEOMETRIC_SEGMENT_MAX_DISTANCE_M &&
+        nowMs >= getStopTimeMs(stops[closestSeg.segmentIndex]) - STOP_TIME_TOLERANCE_MS &&
+        nowMs <= getStopTimeMs(stops[closestSeg.segmentIndex + 1]) + STOP_TIME_TOLERANCE_MS
           ? closestSeg
           : null;
 
@@ -314,17 +319,27 @@ export function detectActiveLeg(
 
       // Boarding-stop guard: if user is still standing at stop 0 and has not
       // progressed toward stop 1, they are waiting at the stop rather than on-vehicle.
+      // As soon as the user or matching vehicle moves > 40 m along segment 0 -> 1,
+      // allow immediate transition to on-vehicle without waiting for segment midpoint.
       if (
         closestStop.index === 0 &&
         closestStop.distance <= WAITING_STOP_MAX_DISTANCE_M
       ) {
-        const segProgress =
-          temporal?.stopIndex === 0
-            ? 0
-            : geometric?.segmentIndex === 0 && geometric.progress < 0.5
-              ? 0
-              : 1;
-        if (segProgress === 0 || (temporal === null && geometric === null)) {
+        const vp = leg.trip?.vehiclePosition;
+        const vehicleMovedFromStop0 =
+          vehicleDist !== null &&
+          vp != null &&
+          distanceMeters(vp.lat, vp.lon, stops[0].lat, stops[0].lon) >
+            BOARDING_DEPARTURE_MIN_DISTANCE_M;
+        const userMovedAlongSegment0 =
+          closestStop.distance > BOARDING_DEPARTURE_MIN_DISTANCE_M &&
+          ((temporal !== null && temporal.distance <= TEMPORAL_SEGMENT_MAX_DISTANCE_M) ||
+            (geometric !== null && geometric.progress > 0.05));
+        const pastMidpoint =
+          (temporal !== null && temporal.stopIndex > 0) ||
+          (geometric !== null && (geometric.segmentIndex > 0 || geometric.progress >= 0.5));
+
+        if (!vehicleMovedFromStop0 && !userMovedAlongSegment0 && !pastMidpoint) {
           continue;
         }
       }
@@ -600,18 +615,7 @@ export function detectJourneyState(
         leg.start.scheduledTime,
         leg.start.estimated?.time
       );
-      if (startMs <= nowMs) continue;
-
-      // Skip if an earlier transit leg in this connection has not finished yet
-      const earlierTransitStillRunning = conn.legs.slice(0, li).some((prev) => {
-        if (!isTransitLeg(prev)) return false;
-        const prevEndMs = getEffectiveTimeMs(
-          prev.end.scheduledTime,
-          prev.end.estimated?.time
-        );
-        return nowMs < prevEndMs;
-      });
-      if (earlierTransitStillRunning) continue;
+      if (startMs < nowMs - WAITING_DEPARTURE_GRACE_MS) continue;
 
       const dist = getWaitingAnchorDistance(conn, li, userLat, userLon);
       if (dist > WAITING_STOP_MAX_DISTANCE_M) continue;

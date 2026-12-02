@@ -20,7 +20,7 @@ export function UpcomingArrivals({
   const now = useNow();
   const departures = useStopDepartures(
     arrival.stopGtfsId,
-    new Date(now).toISOString(),
+    new Date(now - 60_000).toISOString(),
     [arrival.routeShortName],
     excludedVehicles,
     arrival.headsign

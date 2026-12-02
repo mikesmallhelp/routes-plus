@@ -169,8 +169,28 @@ export function LiveTripCard({
     [detectionConnections, waitingDetectionConnections]
   );
 
+  const detectionSignature = useMemo(
+    () =>
+      allDetectionConnections
+        .map((c) => {
+          const legsSig = c.legs
+            .filter((l) => l.mode !== "WALK")
+            .map((l) => {
+              const vp = l.trip?.vehiclePosition;
+              const vpSig = vp ? `${vp.lat.toFixed(4)},${vp.lon.toFixed(4)}` : "";
+              return `${l.trip?.gtfsId ?? l.trip?.routeShortName ?? ""}@${
+                l.start.estimated?.time ?? l.start.scheduledTime
+              }@${vpSig}`;
+            })
+            .join(",");
+          return `${c.start}|${legsSig}`;
+        })
+        .join(";"),
+    [allDetectionConnections]
+  );
+
   const detectionKey = userPos
-    ? `${userPos.latitude.toFixed(5)},${userPos.longitude.toFixed(5)},${now},${allDetectionConnections.length}`
+    ? `${userPos.latitude.toFixed(5)},${userPos.longitude.toFixed(5)},${now},${detectionSignature}`
     : "no-pos";
 
   if (detection.key !== detectionKey) {

@@ -206,6 +206,12 @@ describe("Filters and summaries", () => {
       nowMs
     );
     expect(picked).toBe(cEarlier);
+
+    // Still selects cEarlier up to 60s around departure (0 min)
+    const atDepartureGrace = new Date("2026-11-30T16:18:30Z").getTime();
+    expect(
+      pickWaitingContinuation([cLater, cEarlier], iskostieCoords, "560", atDepartureGrace)
+    ).toBe(cEarlier);
   });
 
   it("summarizes Matkustettu legs up to 2 with omitted middle indicator", () => {
@@ -291,7 +297,21 @@ describe("Journey state machine", () => {
       24.655,
       new Date("2026-11-29T12:25:25Z")
     );
-    expect(state?.mode).not.toBe("on-vehicle");
+    expect(state?.mode).toBe("waiting");
+    expect(state?.upcomingArrival?.routeShortName).toBe("530");
+    expect(state?.upcomingArrival?.minutesUntil).toBe(0);
+  });
+
+  it("transitions immediately to on-vehicle once user moves > 40m along segment 0->1 after departure", () => {
+    // Move ~100m toward s1 (60.23, 24.69), well before the segment midpoint
+    const state = detectJourneyState(
+      [conn],
+      60.2158,
+      24.6568,
+      new Date("2026-11-29T12:25:40Z")
+    );
+    expect(state?.mode).toBe("on-vehicle");
+    expect(state?.activeLeg?.leg.trip?.routeShortName).toBe("530");
   });
 
   it("detects on-vehicle with exitStop and keeps forward stop lock", () => {
@@ -352,6 +372,37 @@ describe("Journey state machine", () => {
     );
     expect(st2?.activeLeg?.stops.findIndex((s) => s.status === "current")).toBe(1);
     expect(st2?.activeLeg?.approaching).toBe(false);
+  });
+
+  it("does not match on-vehicle at an intermediate stop whose scheduled/realtime passage was > 6 min ago", () => {
+    const leg560Past = makeTransitLeg("560", "Rastila (M)", [
+      makeStop("Raappavuorentie", "V1577", 60.257, 24.845, "2026-11-29T19:43:00Z"),
+      makeStop("Iskostie", "V1597", 60.259, 24.8527, "2026-11-29T19:45:00Z"),
+      makeStop("Malmin sairaala", "H3266", 60.253, 24.99, "2026-11-29T20:10:00Z"),
+    ]);
+    const leg560Next = makeTransitLeg("560", "Rastila (M)", [
+      makeStop("Iskostie", "V1597", 60.259, 24.8527, "2026-11-29T19:57:00Z"),
+      makeStop("Malmin sairaala", "H3266", 60.253, 24.99, "2026-11-29T20:22:00Z"),
+    ]);
+    const cPast: Connection = {
+      start: "2026-11-29T19:43:00Z",
+      end: "2026-11-29T20:10:00Z",
+      legs: [leg560Past],
+    };
+    const cNext: Connection = {
+      start: "2026-11-29T19:57:00Z",
+      end: "2026-11-29T20:22:00Z",
+      legs: [leg560Next],
+    };
+
+    const state = detectJourneyState(
+      [cPast, cNext],
+      60.259,
+      24.8527,
+      new Date("2026-11-29T19:52:26Z")
+    );
+    expect(state?.mode).toBe("waiting");
+    expect(state?.upcomingArrival?.routeShortName).toBe("560");
   });
 
   it("detects arrived at final transit stop with remaining walk", () => {
