@@ -34,7 +34,7 @@ Kehitystyössä ja testauksessa käyttäjän sijainti voidaan simuloida `.env.lo
 
 ## 3. Käyttöliittymäkuvat
 
-Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu, vihreä pääväri, korttipohjainen näkymä). Rautalankakuvissa käytetään emojeja (`🚶`, `🚌`, `🚆`) luettavuuden vuoksi, mutta varsinaisessa sovelluksessa kaikki kulkuneuvo- ja kävelyikonit toteutetaan yhtenäisinä oikealle osoittavina ikoneina (`lucide-react` ja tarvittaessa pienet inline-SVG:t). Kirjautumisen jälkeen sovelluksen ylätunniste (`Tehoreitit`, käyttäjätunnus ja `Ulos`-painike) näkyy kaikissa näkymissä. Jos tallennettuja matkoja ei vielä ole, käyttäjä ohjataan suoraan matkan lisäykseen (3.2); muuten avautuu reaaliaikainen seuranta (3.4–3.6).
+Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu, vihreä pääväri, korttipohjainen näkymä). Rautalankakuvissa käytetään emojeja (`🚶`, `🚌`, `🚆`) luettavuuden vuoksi, mutta varsinaisessa sovelluksessa kaikki kulkuneuvo- ja kävelyikonit toteutetaan yhtenäisinä oikealle osoittavina ikoneina (`lucide-react` ja tarvittaessa pienet inline-SVG:t). Kirjautumisen jälkeen sovelluksen ylätunniste (`Tehoreitit`, käyttäjätunnus ja `Ulos`-painike) sekä alalaidan versiotunniste (`Versio <versio>, <pp.kk.vvvv hh:mm>`) näkyvät kaikissa näkymissä. Jos tallennettuja matkoja ei vielä ole, käyttäjä ohjataan suoraan matkan lisäykseen (3.2); muuten avautuu reaaliaikainen seuranta (3.4–3.6).
 
 ### 3.1 Kirjautuminen (`/`)
 ```text
