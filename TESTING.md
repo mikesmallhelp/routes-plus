@@ -36,6 +36,7 @@ NEXT_PUBLIC_MOCK_STOP=E6003
 ```
 
 Tarkista käyttöliittymästä:
+- [ ] Matkustettu: `Kävely → Lehtimäki`.
 - [ ] Päivitetty kellonaika on ennen bussin lähtöaikaa.
 - [ ] Odotetaan `530`-bussia Lehtimäessä.
 - [ ] Seuraavaksi avattuna on `530`-bussi.
@@ -57,6 +58,7 @@ NEXT_PUBLIC_MOCK_VEHICLE_STOP_LAST=V1307
 ```
 
 Tarkista käyttöliittymästä:
+- [ ] Matkustettu: `Kävely → Lehtimäki`.
 - [ ] `530`-bussi avattuna `Matkalla`-tilassa.
 - [ ] Näkyy joku `530`-bussin pysäkki joko staattisena tai vilkkuvana vihreänä.
 - [ ] Näkyy odotusaika Iskostiellä.
@@ -74,6 +76,7 @@ NEXT_PUBLIC_MOCK_STOP=V1597
 ```
 
 Tarkista käyttöliittymästä:
+- [ ] Matkustettu: `Kävely → Lehtimäki` ja `530 Lehtimäki → Iskostie`.
 - [ ] Päivitetty kellonaika on ennen bussin lähtöaikaa.
 - [ ] Odotetaan `560`-bussia Iskostiellä.
 - [ ] Seuraavaksi avattuna on `560`-bussi.
@@ -92,6 +95,22 @@ NEXT_PUBLIC_MOCK_VEHICLE_STOP_LAST=H3266
 ```
 
 Tarkista käyttöliittymästä:
+- [ ] Matkustettu: `Kävely → Lehtimäki` ja `530 Lehtimäki → Iskostie`.
 - [ ] `560`-bussi avattuna `Matkalla`-tilassa.
 - [ ] Näkyy joku `560`-bussin pysäkki joko staattisena tai vilkkuvana vihreänä.
 - [ ] `560`-bussin jälkeen näkyy kävely, jonka alkuaika on sama kuin viimeiselle pysäkille saapumisaika.
+
+### 6. Malmin sairaalan pysäkki
+
+```env
+# Malmin sairaala
+NEXT_PUBLIC_MOCK_STOP=H3266
+```
+
+Päätepysäkillä.
+
+Tarkista käyttöliittymästä:
+- [ ] Matkustettu: `Kävely → Lehtimäki`, `⋮` ja `560 Iskostie → Malmin sairaala`.
+- [ ] Käyttäjälle esitetään teksti: `Saavuit viimeiselle pysäkille. Hyvää kävelyä kohteeseen!`
+
+
