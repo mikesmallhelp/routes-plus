@@ -278,6 +278,25 @@ describe("Journey state machine", () => {
     legs: [w0, leg530, leg560, wEnd],
   };
 
+  it("returns null (overview) when user is at walk origin ~1 km away from boarding stop", () => {
+    const farWalk = {
+      ...w0,
+      from: { name: "Kivilammentie 1", lat: 60.206, lon: 24.655, stop: null },
+      to: { name: "Ikea Espoo", lat: 60.215, lon: 24.655, stop: null },
+    };
+    const farConn: Connection = {
+      ...conn,
+      legs: [farWalk, leg530, leg560, wEnd],
+    };
+    const state = detectJourneyState(
+      [farConn],
+      60.206,
+      24.655,
+      new Date("2026-11-29T12:20:00Z")
+    );
+    expect(state).toBeNull();
+  });
+
   it("returns null (overview) when user is far away", () => {
     const state = detectJourneyState(
       [conn],

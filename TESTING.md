@@ -15,7 +15,20 @@
 
 ## Testitapaukset
 
-### 1. Lehtimäki pysäkki
+### 1. Mikkelänkallion pysäkki
+
+```env
+# Mikkelänkallio
+NEXT_PUBLIC_MOCK_STOP=E6225
+```
+
+Ollaan kaukana reitistä.
+
+Tarkista käyttöliittymästä:
+- [ ] Näytetään `Nimismiehenpelto 4b → Talvelantie 6` tulevat yhteydet.
+- [ ] Ei olla matkalla odottamassa pysäkillä, liikennevälineessä jne.
+
+### 2. Lehtimäki pysäkki
 
 ```env
 # Lehtimäki
@@ -34,7 +47,7 @@ Tarkista käyttöliittymästä:
 
 ---
 
-### 2. 530-bussissa
+### 3. 530-bussissa
 
 ```env
 # Fallåker
@@ -53,7 +66,7 @@ Tarkista käyttöliittymästä:
 
 ---
 
-### 3. Iskostien pysäkki
+### 4. Iskostien pysäkki
 
 ```env
 # Iskostie
@@ -69,7 +82,7 @@ Tarkista käyttöliittymästä:
 
 ---
 
-### 4. 560-bussissa
+### 5. 560-bussissa
 
 ```env
 # Myyrmäen asema

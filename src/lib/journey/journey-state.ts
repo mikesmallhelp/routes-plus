@@ -473,21 +473,11 @@ export function detectActiveLeg(
 }
 
 function getWaitingAnchorDistance(
-  conn: Connection,
-  legIndex: number,
+  leg: Leg,
   userLat: number,
   userLon: number
 ): number {
-  const leg = conn.legs[legIndex];
-  const boardDist = distanceMeters(userLat, userLon, leg.from.lat, leg.from.lon);
-  if (legIndex > 0 && conn.legs[legIndex - 1].mode === "WALK") {
-    const prev = conn.legs[legIndex - 1];
-    return Math.min(
-      boardDist,
-      distanceMeters(userLat, userLon, prev.from.lat, prev.from.lon)
-    );
-  }
-  return boardDist;
+  return distanceMeters(userLat, userLon, leg.from.lat, leg.from.lon);
 }
 
 function makeUpcomingArrival(leg: Leg, nowMs: number): UpcomingArrival {
@@ -537,7 +527,7 @@ export function detectJourneyState(
         nextLeg.start.scheduledTime,
         nextLeg.start.estimated?.time
       );
-      const waitDist = getWaitingAnchorDistance(conn, nextTransitIdx, userLat, userLon);
+      const waitDist = getWaitingAnchorDistance(nextLeg, userLat, userLon);
       if (nextStartMs > nowMs && waitDist <= WAITING_STOP_MAX_DISTANCE_M) {
         return {
           mode: "waiting",
@@ -645,7 +635,7 @@ export function detectJourneyState(
       );
       if (startMs < nowMs - WAITING_DEPARTURE_GRACE_MS) continue;
 
-      const dist = getWaitingAnchorDistance(conn, li, userLat, userLon);
+      const dist = getWaitingAnchorDistance(leg, userLat, userLon);
       if (dist > WAITING_STOP_MAX_DISTANCE_M) continue;
 
       if (
