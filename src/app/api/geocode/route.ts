@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { geocodeAddress } from "@/lib/digitransit";
+import { trackDigitransitCalls } from "@/lib/usage";
 
 export async function GET(request: NextRequest) {
   const session = await auth();
@@ -14,7 +15,9 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const result = await geocodeAddress(q);
+    const result = await trackDigitransitCalls(session.user.id, () =>
+      geocodeAddress(q)
+    );
     if (!result) {
       return NextResponse.json({ error: "Address not found" }, { status: 404 });
     }

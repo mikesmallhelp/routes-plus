@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { autocompleteAddress } from "@/lib/digitransit";
+import { trackDigitransitCalls } from "@/lib/usage";
 
 export async function GET(request: NextRequest) {
   const session = await auth();
@@ -14,7 +15,9 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const suggestions = await autocompleteAddress(q);
+    const suggestions = await trackDigitransitCalls(session.user.id, () =>
+      autocompleteAddress(q)
+    );
     return NextResponse.json({ suggestions });
   } catch (error) {
     console.error("[/api/autocomplete]", error);

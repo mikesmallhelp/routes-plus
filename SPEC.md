@@ -20,6 +20,7 @@ Projekti luodaan komennolla `pnpm create next-app@canary`, ja sen generoiman `AG
 | `PRISMA_DATABASE_URL` | PostgreSQL-yhteysosoite |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth -tunnisteet |
 | `AUTH_SECRET` | Auth.js-allekirjoitusavain |
+| `ADMIN` | Valinnainen yhden admin-käyttäjän sähköpostiosoite käyttötilastoille |
 | `DIGITRANSIT_LOG` | `true` lokittaa API-kutsut palvelimella |
 | `NEXT_PUBLIC_MOCK_STOP` | Kehitystilan kiinteä pysäkkikoodi (esim. `E6311`) |
 | `NEXT_PUBLIC_MOCK_VEHICLE_STOP_FIRST`, `NEXT_PUBLIC_MOCK_VEHICLE_STOP_LAST` | Kehitystilan liikkuva ajoneuvo pysäkkivälillä |
@@ -34,7 +35,7 @@ Kehitystyössä ja testauksessa käyttäjän sijainti voidaan simuloida `.env.lo
 
 ## 3. Käyttöliittymäkuvat
 
-Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu, vihreä pääväri, korttipohjainen näkymä). Rautalankakuvissa käytetään emojeja (`🚶`, `🚌`, `🚆`) luettavuuden vuoksi, mutta varsinaisessa sovelluksessa kaikki kulkuneuvo- ja kävelyikonit toteutetaan yhtenäisinä oikealle osoittavina ikoneina (`lucide-react` ja tarvittaessa pienet inline-SVG:t). Kirjautumisen jälkeen sovelluksen ylätunniste (`Tehoreitit`, käyttäjätunnus ja `Ulos`-painike) sekä alalaidan versiotunniste (`Versio <versio>, <pp.kk.vvvv hh:mm>`) näkyvät kaikissa näkymissä. Jos tallennettuja matkoja ei vielä ole, käyttäjä ohjataan suoraan matkan lisäykseen (3.2); muuten avautuu reaaliaikainen seuranta (3.4–3.6).
+Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu, vihreä pääväri, korttipohjainen näkymä). Rautalankakuvissa käytetään emojeja (`🚶`, `🚌`, `🚆`) luettavuuden vuoksi, mutta varsinaisessa sovelluksessa kaikki kulkuneuvo- ja kävelyikonit toteutetaan yhtenäisinä oikealle osoittavina ikoneina (`lucide-react` ja tarvittaessa pienet inline-SVG:t). Kirjautumisen jälkeen sovelluksen ylätunniste (`Tehoreitit`, käyttäjätunnus ja `Ulos`-painike) sekä alalaidan versiotunniste (`Versio <versio>, <pp.kk.vvvv hh:mm>`) näkyvät kaikissa näkymissä. Jos `ADMIN`-ympäristömuuttujassa määritelty käyttäjä on kirjautuneena, alalaidassa näytetään myös viimeisen 24 tunnin ja 30 vuorokauden 5 eniten Digitransit-kutsuja tehnyttä käyttäjää. Jos tallennettuja matkoja ei vielä ole, käyttäjä ohjataan suoraan matkan lisäykseen (3.2); muuten avautuu reaaliaikainen seuranta (3.4–3.6).
 
 ### 3.1 Kirjautuminen (`/`)
 ```text
@@ -250,6 +251,10 @@ Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu,
   - `includedVehicles`, `excludedVehicles` (`String[]`)
   - `filterMode` (`FilterMode`, oletus `AND`)
   - `createdAt`, `updatedAt`
+- **`DigitransitApiCall`-malli:**
+  - `id` (cuid), `userId` (relaatio `User`, `onDelete: Cascade`)
+  - `count` (`Int`, oletus `1`) – palvelinpyynnön tekemien `api.digitransit.fi`-HTTP-kutsujen määrä
+  - `createdAt` (`DateTime`, indeksoitu `[createdAt]` ja `[userId, createdAt]`)
 
 `includedVehicles` ja `excludedVehicles` tallentavat linjatunnukset (esim. `"530"`, `"E"`), ja `filterMode` määrittää vaaditaanko sisällytetyistä linjoista kaikki (`AND`) vai vähintään yksi (`OR`). Käyttäjän GPS-sijaintia tai reaaliaikaista matkatilaa ei tallenneta tietokantaan.
 
@@ -292,4 +297,5 @@ Kaikki Digitransit-kutsut tehdään palvelimen API-reittien kautta, jotta `DIGIT
   - `/api/routes` – hakee reittiyhteydet nykyhetkellä tai annetulla kellonajalla
   - `/api/stop-departures` – palauttaa pysäkin tulevat aikataulu- ja reaaliaikalähdöt
   - `/api/previous-departure` – palauttaa annetun linjan edellisen lähdön pysäkiltä (`Edellinen lähtö` -tarkistukseen)
+  - `/api/admin/usage` (`GET`) – palauttaa vain `ADMIN`-käyttäjälle (`403` muille) 24 h ja 30 vrk Top 5 Digitransit-kutsutilastot
   - `/api/mock-user-position` – kehitystilan kiinteä pysäkki- tai GTFS-RT-ajoneuvomock.

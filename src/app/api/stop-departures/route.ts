@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { fetchStopDepartures } from "@/lib/digitransit";
+import { trackDigitransitCalls } from "@/lib/usage";
 
 export async function GET(request: NextRequest) {
   const session = await auth();
@@ -21,13 +22,15 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const departures = await fetchStopDepartures(
-      stopGtfsId,
-      after,
-      include,
-      exclude,
-      headsign,
-      Number.isFinite(limit) ? limit : 5
+    const departures = await trackDigitransitCalls(session.user.id, () =>
+      fetchStopDepartures(
+        stopGtfsId,
+        after,
+        include,
+        exclude,
+        headsign,
+        Number.isFinite(limit) ? limit : 5
+      )
     );
     return NextResponse.json({ departures });
   } catch (error) {

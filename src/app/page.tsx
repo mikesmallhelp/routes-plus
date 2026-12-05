@@ -6,9 +6,10 @@ import { LoginScreen } from "@/components/auth/login-screen";
 import { UserMenu } from "@/components/auth/user-menu";
 import { TripWizard } from "@/components/trip-wizard/trip-wizard";
 import { LiveDashboard } from "@/components/live-view/live-dashboard";
+import { AdminUsageFooter } from "@/components/admin/admin-usage-footer";
 import packageJson from "../../package.json";
 
-function AppContent() {
+function AppContent({ isAdmin }: { isAdmin: boolean }) {
   const { isSetupDone, loading } = useTrips();
 
   return (
@@ -27,6 +28,7 @@ function AppContent() {
       <footer className="mt-10 border-t pt-4 text-center text-xs text-muted-foreground">
         Versio {packageJson.version}, 2.12.2026 20:22
       </footer>
+      {isAdmin && <AdminUsageFooter />}
     </main>
   );
 }
@@ -48,7 +50,7 @@ export default function Home() {
 
   return (
     <TripsProvider>
-      <AppContent />
+      <AppContent isAdmin={Boolean(session.user?.isAdmin)} />
     </TripsProvider>
   );
 }

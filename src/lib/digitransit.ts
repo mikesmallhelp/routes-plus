@@ -1,4 +1,5 @@
 import { decodePolyline } from "./geo";
+import { incrementDigitransitCallCount } from "./usage";
 import type {
   Connection,
   Coordinates,
@@ -44,6 +45,11 @@ function log(label: string, data: unknown) {
   if (process.env.DIGITRANSIT_LOG === "true") {
     console.log(`[Digitransit] ${label}:`, JSON.stringify(data, null, 2));
   }
+}
+
+async function digitransitFetch(url: string, init: RequestInit): Promise<Response> {
+  incrementDigitransitCallCount();
+  return fetch(url, init);
 }
 
 /** Parse an ISO-8601 duration string (e.g. "PT7M", "-PT2M30S", "PT0S") to seconds. */
@@ -302,7 +308,7 @@ export async function autocompleteAddress(
   const url = `${AUTOCOMPLETE_URL}?text=${encodeURIComponent(text)}&size=20&lang=fi&${HSL_BOUNDARY_RECT}`;
   log("Autocomplete request", { text, url });
 
-  const res = await fetch(url, {
+  const res = await digitransitFetch(url, {
     headers: { "digitransit-subscription-key": getApiKey() },
   });
   if (!res.ok) throw new Error(`Autocomplete failed (${res.status})`);
@@ -333,7 +339,7 @@ export async function geocodeAddress(
   const url = `${GEOCODE_URL}?text=${encodeURIComponent(text)}&size=1&lang=fi&${HSL_BOUNDARY_RECT}`;
   log("Geocode request", { text, url });
 
-  const res = await fetch(url, {
+  const res = await digitransitFetch(url, {
     headers: { "digitransit-subscription-key": getApiKey() },
   });
   if (!res.ok) throw new Error(`Geocode failed (${res.status})`);
@@ -355,7 +361,7 @@ export async function fetchStopCoordsByCode(
   code: string
 ): Promise<{ lat: number; lon: number; name: string } | null> {
   const url = `${GEOCODE_URL}?text=${encodeURIComponent(code)}&layers=stop&size=10&${HSL_BOUNDARY_RECT}`;
-  const res = await fetch(url, {
+  const res = await digitransitFetch(url, {
     headers: { "digitransit-subscription-key": getApiKey() },
   });
   if (!res.ok) throw new Error(`Stop geocoding failed (${res.status})`);
@@ -394,7 +400,7 @@ export async function fetchRoutes(
     };
     log("Routes request", variables);
 
-    const res = await fetch(ROUTING_URL, {
+    const res = await digitransitFetch(ROUTING_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -487,7 +493,7 @@ export async function fetchStopDepartures(
   const after = new Date(afterTime);
   const date = helsinkiServiceDate(after);
 
-  const res = await fetch(ROUTING_URL, {
+  const res = await digitransitFetch(ROUTING_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -567,7 +573,7 @@ export async function fetchPreviousDeparture(
   const before = new Date(beforeTime);
   const date = helsinkiServiceDate(before);
 
-  const res = await fetch(ROUTING_URL, {
+  const res = await digitransitFetch(ROUTING_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

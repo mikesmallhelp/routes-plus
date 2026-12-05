@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { fetchRoutes } from "@/lib/digitransit";
+import { trackDigitransitCalls } from "@/lib/usage";
 import type { Coordinates } from "@/lib/types";
 
 export async function POST(request: NextRequest) {
@@ -29,11 +30,13 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const connections = await fetchRoutes(
-      body.origin,
-      body.destination,
-      body.numItineraries ?? 5,
-      body.dateTime
+    const connections = await trackDigitransitCalls(session.user.id, () =>
+      fetchRoutes(
+        body.origin!,
+        body.destination!,
+        body.numItineraries ?? 5,
+        body.dateTime
+      )
     );
     return NextResponse.json({ connections });
   } catch (error) {

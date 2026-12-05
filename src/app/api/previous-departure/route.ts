@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { fetchPreviousDeparture } from "@/lib/digitransit";
+import { trackDigitransitCalls } from "@/lib/usage";
 
 export async function GET(request: NextRequest) {
   const session = await auth();
@@ -21,7 +22,9 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const result = await fetchPreviousDeparture(stopGtfsId, route, before);
+    const result = await trackDigitransitCalls(session.user.id, () =>
+      fetchPreviousDeparture(stopGtfsId, route, before)
+    );
     return NextResponse.json(result ?? { scheduledTime: null });
   } catch (error) {
     console.error("[/api/previous-departure]", error);

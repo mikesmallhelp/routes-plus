@@ -113,4 +113,15 @@ Tarkista käyttöliittymästä:
 - [ ] Matkustettu: `Kävely → Lehtimäki`, `⋮` ja `560 Iskostie → Malmin sairaala`.
 - [ ] Käyttäjälle esitetään teksti: `Saavuit viimeiselle pysäkille. Hyvää kävelyä kohteeseen!`
 
+---
+
+### 7. Tavallinen käyttäjä – admin-tilastot eivät näy (ilman mockia)
+
+Varmista, että `.env.local`-tiedostossa ei ole `NEXT_PUBLIC_MOCK_*`-muuttujia ja että kirjautunut käyttäjä on tavallinen käyttäjä (sähköposti ≠ `ADMIN`).
+
+Tarkista käyttöliittymästä ja rajapinnasta:
+- [ ] Pääsivun alalaidassa näkyy versiotunniste, mutta `Digitransit-kutsut (Top 5)` -admin-tilastoja **ei näytetä**.
+- [ ] `GET /api/admin/usage` palauttaa statuksen `403` (`Forbidden`).
+
+
 
