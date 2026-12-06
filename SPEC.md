@@ -192,7 +192,7 @@ Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu,
 ```
 - Tiedot päivittyvät automaattisesti 30 sekunnin välein (`Päivitetty HH.MM.SS`).
 - Jos matkasta on jo kuljettu aiempia osuuksia ennen odotettavaa linjaa, ylinnä näytetään kiinteä vaaleanharmaa ja himmennetty tiivistelmälaatikko (`Matkustettu`), jossa maksimissaan 2 edellistä matkan osaa, välissä `⋮` jos väliin jää osuuksia.
-- Sininen reunus merkitsee tulevia joukkoliikenneosuuksia: ylin `Saapuu pysäkille` -kortti näyttää pysäkin nimen ja koodin, linjan, suunnan sekä reaaliaikaisen saapumisajan minuutteina. Sen alla näytetään odotetun osuuden pysäkkilista sekä matkan loput osuudet (harmaa reunus = odotus tai kävely, sininen reunus = jatkolinja) kohteeseen asti.
+- Sininen reunus merkitsee tulevia joukkoliikenneosuuksia: ylin `Saapuu pysäkille` -kortti näyttää pysäkin nimen ja koodin, linjan, suunnan sekä reaaliaikaisen saapumisajan minuutteina. Sen alla näytetään odotetun osuuden pysäkkilista sekä matkan loput osuudet (harmaa reunus = odotus tai kävely, sininen reunus = jatkolinja) kohteeseen asti. Kulkuneuvoista, joissa käyttäjä ei vielä ole, näytetään enintään 6 ensimmäistä pysäkkiä, välissä kolme pistettä (`⋮`) sekä viimeinen pysäkki.
 - `Edellinen lähtö: HH.MM` näytetään vain, jos saman linjan edellinen vuoro on aikataulunsa tai reaaliaikatietonsa perusteella yhä ehdittävä.
 - `Muokkaa` avaa matkojen lisäys- ja poistonäkymän (3.2).
 
@@ -240,7 +240,7 @@ Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu,
 - Jos matkasta on jo kuljettu aiempia osuuksia ennen nykyistä ajoneuvoa, ylinnä näytetään kiinteä vaaleanharmaa ja himmennetty `Matkustettu`-laatikko.
 - Vihreä reunus merkitsee nykyistä ajoneuvoa (`Matkalla`-tila ja reaaliaikainen poikkeama esim. `7 min myöhässä`). Pysäkkilistassa `●` on ohitettu, `◉` nykyinen ja `○` tuleva pysäkki; pitkiä osuuksia tiivistetään `⋮ N välipysäkkiä` -rivillä niin, että alku-, lähi- ja vaihtopysäkit näkyvät.
 - Lähestyttäessä seuraavaa pysäkkiä (pysäkkivälin puolivälin jälkeen, etäisyys pysäkkiin > 80 m) pysäkkipiste vilkkuu (animaatio). Kun pysäkki on saavutettu, piste muuttuu staattiseksi vihreäksi eikä palaa enää vilkkumaan; vasta kun ajoneuvo etenee seuraavan pysäkin puolelle, edellinen pysäkki muuttuu harmaaksi ja seuraava alkaa vilkkua.
-- Harmaa reunus merkitsee odotusta (`Odotus: Pysäkki`) tai kävelyosuutta, ja sininen reunus jatkoreitin joukkoliikenneosuutta. Jatkoreitti alkaa nykyisen osuuden vaihtopysäkiltä.
+- Harmaa reunus merkitsee odotusta (`Odotus: Pysäkki`) tai kävelyosuutta, ja sininen reunus jatkoreitin joukkoliikenneosuutta (enintään 6 ensimmäistä pysäkkiä + `⋮` + viimeinen pysäkki). Jatkoreitti alkaa nykyisen osuuden vaihtopysäkiltä.
 - Kun käyttäjä on saapunut viimeiselle pysäkille, näytetään vihreäreunainen ilmoitus: `Saavuit viimeiselle pysäkille.` + `Hyvää kävelyä kohteeseen!` (jos lopussa on kävelyä) tai `Hyvää päivän jatkoa!`.
 
 ---

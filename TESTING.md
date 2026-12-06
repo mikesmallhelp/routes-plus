@@ -41,6 +41,7 @@ Tarkista käyttöliittymästä:
 - [ ] Odotetaan `530`-bussia Lehtimäessä.
 - [ ] Seuraavaksi avattuna on `530`-bussi.
 - [ ] Avatun `530`-bussin Lehtimäen pysäkkiaikataulu täsmää `Saapuu pysäkille` -kortin odotusaikaan.
+- [ ] Tulevista kulkuvälineistä (`530`, `560`) näytetään enintään 6 ensimmäistä pysäkkiä, välissä kolme pistettä (`⋮`) ja viimeinen pysäkki.
 - [ ] `530`-bussin jälkeen Iskostiellä näkyy odotusaika.
 - [ ] `560`-bussi lähtee `530`-bussin jälkeen.
 - [ ] `530`-bussin saapumisaika Iskostielle + odotusaika = `560`-lähtöaika.
@@ -62,7 +63,7 @@ Tarkista käyttöliittymästä:
 - [ ] `530`-bussi avattuna `Matkalla`-tilassa.
 - [ ] Näkyy joku `530`-bussin pysäkki joko staattisena tai vilkkuvana vihreänä.
 - [ ] Näkyy odotusaika Iskostiellä.
-- [ ] `560` näkyy `530`:n jälkeen.
+- [ ] `560` näkyy `530`:n jälkeen (enintään 6 ensimmäistä pysäkkiä + `⋮` + viimeinen pysäkki).
 - [ ] `530`-bussin saapumisaika Iskostielle + odotusaika = `560`-lähtöaika.
 - [ ] `560`-bussin jälkeen näkyy kävely, jonka alkuaika on sama kuin viimeiselle pysäkille saapumisaika.
 
@@ -80,7 +81,7 @@ Tarkista käyttöliittymästä:
 - [ ] Päivitetty kellonaika on ennen bussin lähtöaikaa.
 - [ ] Odotetaan `560`-bussia Iskostiellä.
 - [ ] Seuraavaksi avattuna on `560`-bussi.
-- [ ] Avatun `560`-bussin Iskostien pysäkkiaikataulu täsmää `Saapuu pysäkille` -kortin odotusaikaan.
+- [ ] Avatun `560`-bussin Iskostien pysäkkiaikataulu täsmää `Saapuu pysäkille` -kortin odotusaikaan (enintään 6 ensimmäistä pysäkkiä + `⋮` + viimeinen pysäkki).
 - [ ] `560`-bussin jälkeen näkyy kävely, jonka alkuaika on sama kuin viimeiselle pysäkille saapumisaika.
 
 ---

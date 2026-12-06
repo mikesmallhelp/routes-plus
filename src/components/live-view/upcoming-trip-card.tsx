@@ -2,7 +2,7 @@
 
 import type { Leg } from "@/lib/types";
 import { delayMinutes, formatTime } from "@/lib/format";
-import { getLegStops } from "@/lib/journey/stop-list";
+import { buildUpcomingStopEntries, getLegStops } from "@/lib/journey/stop-list";
 import { useNow } from "@/hooks/use-now";
 import { usePreviousDeparture } from "@/hooks/use-stop-departures";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +21,7 @@ export function UpcomingTripCard({
   earliestCatchTime,
 }: UpcomingTripCardProps) {
   const stops = getLegStops(leg);
+  const stopEntries = buildUpcomingStopEntries(stops);
   const now = useNow();
 
   const prevDep = usePreviousDeparture(
@@ -82,11 +83,32 @@ export function UpcomingTripCard({
         <div className="relative ml-3">
           <div className="absolute left-[5px] top-2 bottom-2 w-0.5 bg-muted-foreground/30" />
           <div className="space-y-0">
-            {stops.map((stop, i) => {
+            {stopEntries.map((entry, i) => {
+              if (entry.type === "gap") {
+                return (
+                  <div
+                    key={`gap-${i}`}
+                    className="flex items-center gap-3 py-1.5 relative opacity-55"
+                  >
+                    <div className="w-3 flex flex-col items-center gap-0.5 z-10 bg-card">
+                      <div className="w-1 h-1 rounded-full bg-muted-foreground" />
+                      <div className="w-1 h-1 rounded-full bg-muted-foreground" />
+                      <div className="w-1 h-1 rounded-full bg-muted-foreground" />
+                    </div>
+                    <span className="text-xs text-muted-foreground italic">
+                      {entry.hiddenCount === 1
+                        ? "1 välipysäkki"
+                        : `${entry.hiddenCount} välipysäkkiä`}
+                    </span>
+                  </div>
+                );
+              }
+
+              const { stop, index } = entry;
               const dMin = delayMinutes(stop.delaySeconds);
               return (
                 <div
-                  key={`${stop.code}-${i}`}
+                  key={`${stop.code}-${index}`}
                   className="flex items-center gap-3 py-1.5 relative"
                 >
                   <div className="w-3 h-3 rounded-full border-2 bg-background border-muted-foreground shrink-0 z-10" />

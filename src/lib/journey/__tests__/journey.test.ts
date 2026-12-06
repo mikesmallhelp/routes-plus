@@ -8,7 +8,10 @@ import {
   pickWaitingContinuation,
 } from "@/lib/journey/filters";
 import { summarizeCompletedLegs } from "@/lib/journey/past-legs";
-import { buildVisibleStopEntries } from "@/lib/journey/stop-list";
+import {
+  buildUpcomingStopEntries,
+  buildVisibleStopEntries,
+} from "@/lib/journey/stop-list";
 import {
   createDetectionMemory,
   detectJourneyState,
@@ -251,6 +254,25 @@ describe("Filters and summaries", () => {
     const gaps = entries.filter((e) => e.type === "gap");
     expect(gaps.length).toBe(2);
     expect(gaps[1]).toEqual({ type: "gap", hiddenCount: 3, section: "upcoming" });
+  });
+
+  it("condenses upcoming vehicle stops to at most 6 first + gap + last", () => {
+    const makeStops = (count: number) =>
+      Array.from({ length: count }, (_, i) =>
+        makeStop(`Stop ${i}`, `S${i}`, 60.2 + i * 0.005, 24.6 + i * 0.005, "2026-12-06T12:00:00Z")
+      );
+
+    const seven = buildUpcomingStopEntries(makeStops(7));
+    expect(seven).toHaveLength(7);
+    expect(seven.every((e) => e.type === "stop")).toBe(true);
+
+    const ten = buildUpcomingStopEntries(makeStops(10));
+    expect(ten).toHaveLength(8); // 6 first + 1 gap + 1 last
+    expect(ten.slice(0, 6).map((e) => (e.type === "stop" ? e.index : -1))).toEqual([
+      0, 1, 2, 3, 4, 5,
+    ]);
+    expect(ten[6]).toEqual({ type: "gap", hiddenCount: 3 });
+    expect(ten[7]).toMatchObject({ type: "stop", index: 9 });
   });
 });
 

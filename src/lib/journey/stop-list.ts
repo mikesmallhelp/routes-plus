@@ -4,6 +4,38 @@ export type VisibleStopEntry =
   | { type: "stop"; stop: StopOnRoute; index: number }
   | { type: "gap"; hiddenCount: number; section: "passed" | "upcoming" };
 
+export type UpcomingStopEntry =
+  | { type: "stop"; stop: StopCall; index: number }
+  | { type: "gap"; hiddenCount: number };
+
+const MAX_UPCOMING_LEADING_STOPS = 6;
+
+/**
+ * Condense stop lists for upcoming (not yet boarded) vehicles:
+ * show at most the first 6 stops, an ellipsis gap, and the final stop.
+ */
+export function buildUpcomingStopEntries(stops: StopCall[]): UpcomingStopEntry[] {
+  if (stops.length <= MAX_UPCOMING_LEADING_STOPS + 1) {
+    return stops.map((stop, index) => ({ type: "stop", stop, index }));
+  }
+
+  const entries: UpcomingStopEntry[] = stops
+    .slice(0, MAX_UPCOMING_LEADING_STOPS)
+    .map((stop, index) => ({ type: "stop", stop, index }));
+
+  entries.push({
+    type: "gap",
+    hiddenCount: stops.length - (MAX_UPCOMING_LEADING_STOPS + 1),
+  });
+  entries.push({
+    type: "stop",
+    stop: stops[stops.length - 1],
+    index: stops.length - 1,
+  });
+
+  return entries;
+}
+
 export function getLegStops(leg: Leg): StopCall[] {
   if (leg.stopCalls.length > 0) return leg.stopCalls;
 
