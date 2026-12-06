@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -20,6 +21,12 @@ export function LoginScreen() {
           >
             Kirjaudu Google-tilillä
           </Button>
+          <p className="text-xs text-muted-foreground">
+            Kirjautumalla hyväksyt{" "}
+            <Link href="/privacy" className="underline hover:text-foreground">
+              tietosuojaselosteen
+            </Link>
+          </p>
         </CardContent>
       </Card>
     </main>

@@ -47,9 +47,13 @@ Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu,
 │           reaaliaikaisesti            │
 │                                       │
 │  [       Kirjaudu Google-tilillä    ] │
+│                                       │
+│  Kirjautumalla hyväksyt               │
+│  tietosuojaselosteen                  │
 └───────────────────────────────────────┘
 ```
 - Kirjautumaton käyttäjä näkee vain tämän kortin; kaikki matka- ja seurantatiedot vaativat voimassa olevan Google-istunnon.
+- Linkki `/privacy` avaa suomenkielisen tietosuojaselosteen.
 
 ### 3.2 Matkan lisäys (osoitehaku)
 ```text
