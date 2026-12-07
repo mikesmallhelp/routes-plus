@@ -9,6 +9,10 @@ import {
 } from "@/lib/journey/filters";
 import { summarizeCompletedLegs } from "@/lib/journey/past-legs";
 import {
+  extractContinuationLegs,
+  splitContinuationChain,
+} from "@/lib/journey/continuation";
+import {
   buildUpcomingStopEntries,
   buildVisibleStopEntries,
 } from "@/lib/journey/stop-list";
@@ -273,6 +277,92 @@ describe("Filters and summaries", () => {
     ]);
     expect(ten[6]).toEqual({ type: "gap", hiddenCount: 3 });
     expect(ten[7]).toMatchObject({ type: "stop", index: 9 });
+  });
+
+  it("preserves transfer walk to metro or across the street while keeping same-stop wait", () => {
+    // 1. Train to Helsinki -> 330m / 5m walk to Rautatientori metro
+    const walkToMetro: Leg = {
+      ...makeWalkLeg("Origin", "Rautatientori", "2026-12-07T17:52:00+02:00", "2026-12-07T17:57:00+02:00"),
+      distance: 330,
+      duration: 300,
+      to: {
+        name: "Rautatientori",
+        lat: 60.1704,
+        lon: 24.9398,
+        stop: { code: "H0019", name: "Rautatientori" },
+      },
+    };
+    const metroLeg: Leg = {
+      ...makeTransitLeg("M1", "Vuosaari", [
+        makeStop("Rautatientori", "H0019", 60.1704, 24.9398, "2026-12-07T17:57:00+02:00"),
+        makeStop("Itäkeskus", "H0035", 60.21, 25.0778, "2026-12-07T18:12:00+02:00"),
+      ]),
+      mode: "SUBWAY",
+    };
+    const metroConn: Connection = {
+      start: "2026-12-07T17:52:00+02:00",
+      end: "2026-12-07T18:12:00+02:00",
+      legs: [walkToMetro, metroLeg],
+    };
+
+    const metroLegs = extractContinuationLegs(metroConn, "H0064");
+    expect(metroLegs).toHaveLength(2);
+    const metroChain = splitContinuationChain(metroLegs, "2026-12-07T17:52:00+02:00");
+    expect(metroChain.leadingWalk).toBe(walkToMetro);
+    expect(metroChain.wait).toBeNull();
+    expect(metroChain.remainingLegs).toEqual([metroLeg]);
+
+    // 2. Street crossing at Ikea Espoo (E6307 -> E6309, even if short distance 25m)
+    const walkAcrossStreet: Leg = {
+      ...makeWalkLeg("Origin", "Ikea Espoo", "2026-12-07T18:00:00+02:00", "2026-12-07T18:01:00+02:00"),
+      distance: 25,
+      duration: 25,
+      to: {
+        name: "Ikea Espoo",
+        lat: 60.218,
+        lon: 24.6611,
+        stop: { code: "E6309", name: "Ikea Espoo" },
+      },
+    };
+    const busAfterCross = makeTransitLeg("530", "Myyrmäki", [
+      makeStop("Ikea Espoo", "E6309", 60.218, 24.6611, "2026-12-07T18:04:00+02:00"),
+      makeStop("Iskostie", "V1597", 60.259, 24.8527, "2026-12-07T18:28:00+02:00"),
+    ]);
+    const crossConn: Connection = {
+      start: "2026-12-07T18:00:00+02:00",
+      end: "2026-12-07T18:28:00+02:00",
+      legs: [walkAcrossStreet, busAfterCross],
+    };
+
+    const crossLegs = extractContinuationLegs(crossConn, "E6307");
+    expect(crossLegs).toHaveLength(2);
+    const crossChain = splitContinuationChain(crossLegs, "2026-12-07T18:00:00+02:00");
+    expect(crossChain.leadingWalk).toBe(walkAcrossStreet);
+    expect(crossChain.wait).toEqual({
+      stopName: "Ikea Espoo",
+      startTime: "2026-12-07T18:01:00+02:00",
+      endTime: "2026-12-07T18:04:00+02:00",
+    });
+
+    // 3. Same-stop bus transfer (530 -> 560 at Iskostie V1597 without walk)
+    const bus560 = makeTransitLeg("560", "Rastila (M)", [
+      makeStop("Iskostie", "V1597", 60.259, 24.8527, "2026-12-07T18:07:00+02:00"),
+      makeStop("Malmin sairaala", "H3266", 60.253, 25.0028, "2026-12-07T18:32:00+02:00"),
+    ]);
+    const sameStopConn: Connection = {
+      start: "2026-12-07T18:07:00+02:00",
+      end: "2026-12-07T18:32:00+02:00",
+      legs: [bus560],
+    };
+
+    const sameStopLegs = extractContinuationLegs(sameStopConn, "V1597");
+    const sameStopChain = splitContinuationChain(sameStopLegs, "2026-12-07T18:02:00+02:00");
+    expect(sameStopChain.leadingWalk).toBeNull();
+    expect(sameStopChain.wait).toEqual({
+      stopName: "Iskostie",
+      startTime: "2026-12-07T18:02:00+02:00",
+      endTime: "2026-12-07T18:07:00+02:00",
+    });
   });
 });
 

@@ -9,18 +9,28 @@ import { VehicleIcon } from "@/components/vehicle-icon";
 export function WalkLegCard({
   leg,
   fallbackFromName,
+  fallbackFromCode,
   fallbackToName,
 }: {
   leg: Leg;
   fallbackFromName?: string;
+  fallbackFromCode?: string;
   fallbackToName?: string;
 }) {
   const rawFrom = leg.from.stop?.name ?? leg.from.name;
   const rawTo = leg.to.stop?.name ?? leg.to.name;
-  const from =
+  const fromBase =
     rawFrom === "Origin" ? (fallbackFromName ?? "Lähtöpaikka") : rawFrom;
-  const to =
+  const toBase =
     rawTo === "Destination" ? (fallbackToName ?? "Määränpää") : rawTo;
+
+  const fromCode = leg.from.stop?.code || fallbackFromCode;
+  const toCode = leg.to.stop?.code;
+  const showCodes =
+    fromBase === toBase && Boolean(fromCode) && Boolean(toCode) && fromCode !== toCode;
+
+  const from = showCodes ? `${fromBase} (${fromCode})` : fromBase;
+  const to = showCodes ? `${toBase} (${toCode})` : toBase;
   const label = `Kävely: ${from} → ${to}`;
 
   return (

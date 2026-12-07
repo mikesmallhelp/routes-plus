@@ -11,6 +11,10 @@ import type {
 } from "@/lib/types";
 import { dedupeConnections, pickWaitingContinuation } from "@/lib/journey/filters";
 import {
+  extractContinuationLegs,
+  splitContinuationChain,
+} from "@/lib/journey/continuation";
+import {
   createDetectionMemory,
   detectJourneyState,
   type DetectionMemory,
@@ -51,39 +55,49 @@ function ContinuationChain({
   legs,
   startAnchorTime,
   startAnchorName,
+  startAnchorCode,
   destinationLabel,
 }: {
   legs: Leg[];
   startAnchorTime: string;
   startAnchorName?: string;
+  startAnchorCode?: string;
   destinationLabel?: string;
 }) {
-  const firstTransit = legs.find((l) => l.mode !== "WALK");
-  const waitEndTime =
-    firstTransit?.start.estimated?.time ?? firstTransit?.start.scheduledTime;
-  const waitMs = waitEndTime
-    ? new Date(waitEndTime).getTime() - new Date(startAnchorTime).getTime()
-    : 0;
+  const { leadingWalk, wait, remainingLegs } = splitContinuationChain(
+    legs,
+    startAnchorTime
+  );
 
   return (
     <>
-      {firstTransit && waitEndTime && waitMs >= 60_000 && (
-        <TransferWaitCard
-          stopName={firstTransit.from.stop?.name ?? firstTransit.from.name}
-          startTime={startAnchorTime}
-          endTime={waitEndTime}
+      {leadingWalk && (
+        <WalkLegCard
+          leg={leadingWalk}
+          fallbackFromName={startAnchorName}
+          fallbackFromCode={startAnchorCode}
+          fallbackToName={destinationLabel}
         />
       )}
-      {legs.map((leg, i) => {
+      {wait && (
+        <TransferWaitCard
+          stopName={wait.stopName}
+          startTime={wait.startTime}
+          endTime={wait.endTime}
+        />
+      )}
+      {remainingLegs.map((leg, i) => {
         if (leg.mode === "WALK") {
-          const prev = i > 0 ? legs[i - 1] : null;
+          const prev = i > 0 ? remainingLegs[i - 1] : null;
           const prevStopName =
             prev?.to.stop?.name ?? prev?.to.name ?? startAnchorName;
+          const prevStopCode = prev?.to.stop?.code ?? startAnchorCode;
           return (
             <WalkLegCard
               key={`cont-walk-${i}`}
               leg={leg}
               fallbackFromName={prevStopName}
+              fallbackFromCode={prevStopCode}
               fallbackToName={destinationLabel}
             />
           );
@@ -231,11 +245,10 @@ export function LiveTripCard({
     );
   }, [journeyState?.mode, continuationConnections]);
 
-  const continuationLegs = useMemo(() => {
-    if (!bestContinuation) return [];
-    const legs = bestContinuation.legs;
-    return legs[0]?.mode === "WALK" && legs.length > 1 ? legs.slice(1) : legs;
-  }, [bestContinuation]);
+  const continuationLegs = useMemo(
+    () => extractContinuationLegs(bestContinuation, journeyState?.exitStop?.code),
+    [bestContinuation, journeyState?.exitStop?.code]
+  );
 
   const bestWaitingConnection = useMemo(() => {
     if (journeyState?.mode !== "waiting" || !currentLeg) return null;
@@ -372,6 +385,7 @@ export function LiveTripCard({
                   startAnchorName={
                     effectiveWaitingLeg.to.stop?.name ?? effectiveWaitingLeg.to.name
                   }
+                  startAnchorCode={effectiveWaitingLeg.to.stop?.code}
                   destinationLabel={trip.destinationLabel}
                 />
               )}
@@ -396,6 +410,7 @@ export function LiveTripCard({
                   legs={continuationLegs}
                   startAnchorTime={continuationAnchor.dateTime}
                   startAnchorName={journeyState.exitStop?.name}
+                  startAnchorCode={journeyState.exitStop?.code}
                   destinationLabel={trip.destinationLabel}
                 />
               )}
