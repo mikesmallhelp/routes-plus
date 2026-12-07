@@ -3,6 +3,7 @@ import { getAdminEmail, isAdminEmail } from "@/lib/admin";
 import {
   getTopDigitransitUsers,
   incrementDigitransitCallCount,
+  recordUserLogin,
   trackDigitransitCalls,
   type UsageQueryClient,
 } from "@/lib/usage";
@@ -11,6 +12,9 @@ vi.mock("@/lib/prisma", () => ({
   getPrisma: () => ({
     digitransitApiCall: {
       create: vi.fn(),
+    },
+    user: {
+      updateMany: vi.fn(),
     },
   }),
 }));
@@ -102,5 +106,24 @@ describe("Digitransit usage tracking and top-5 aggregation", () => {
       { userId: "u1", email: "eka@example.com", name: "Eka", calls: 120 },
       { userId: "u2", email: "toka@example.com", name: "Toka", calls: 40 },
     ]);
+  });
+
+  it("updates User.lastLoginAt via recordUserLogin and ignores empty userId", async () => {
+    const prismaModule = await import("@/lib/prisma");
+    const updateManySpy = vi.fn().mockResolvedValue({ count: 1 });
+    vi.spyOn(prismaModule, "getPrisma").mockReturnValue({
+      user: { updateMany: updateManySpy },
+    } as never);
+
+    const loginTime = new Date("2026-12-07T14:35:00.000Z");
+    await recordUserLogin("", loginTime);
+    expect(updateManySpy).not.toHaveBeenCalled();
+
+    await recordUserLogin("user-1", loginTime);
+    expect(updateManySpy).toHaveBeenCalledTimes(1);
+    expect(updateManySpy).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: { lastLoginAt: loginTime },
+    });
   });
 });

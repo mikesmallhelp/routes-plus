@@ -246,7 +246,7 @@ Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu,
 ---
 
 ## 4. Tietomalli (Prisma)
-- **Auth.js-mallit:** `User`, `Account`, `Session`, `VerificationToken` (`@auth/prisma-adapter`-yhteensopiva rakenne).
+- **Auth.js-mallit:** `User` (sisältää lisäksi `lastLoginAt` (`DateTime?`), johon tallennetaan viimeisin kirjautuminen ja sovelluksen avaus voimassa olevalla istunnolla), `Account`, `Session`, `VerificationToken` (`@auth/prisma-adapter`-yhteensopiva rakenne).
 - **`FilterMode`-enum:** `AND` | `OR`.
 - **`Trip`-malli:**
   - `id` (cuid), `userId` (relaatio `User`, `onDelete: Cascade`, indeksoitu)

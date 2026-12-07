@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { getPrisma } from "@/lib/prisma";
+import { recordUserLogin } from "@/lib/usage";
 import type { FilterMode, SavedTrip } from "@/lib/types";
 
 function mapTrip(t: {
@@ -32,6 +33,8 @@ export async function GET() {
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  await recordUserLogin(session.user.id);
 
   const trips = await getPrisma().trip.findMany({
     where: { userId: session.user.id },

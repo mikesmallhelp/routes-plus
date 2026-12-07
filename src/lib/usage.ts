@@ -14,6 +14,21 @@ export function incrementDigitransitCallCount(): void {
   }
 }
 
+export async function recordUserLogin(
+  userId: string,
+  now: Date = new Date()
+): Promise<void> {
+  if (!userId) return;
+  try {
+    await getPrisma().user.updateMany({
+      where: { id: userId },
+      data: { lastLoginAt: now },
+    });
+  } catch (error) {
+    console.error("[Usage] Failed to record user lastLoginAt:", error);
+  }
+}
+
 export async function recordDigitransitCalls(
   userId: string,
   count: number
