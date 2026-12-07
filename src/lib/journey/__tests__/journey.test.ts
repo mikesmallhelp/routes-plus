@@ -516,6 +516,90 @@ describe("Journey state machine", () => {
     expect(sArrived?.activeLeg?.approaching).toBe(false);
   });
 
+  it("preserves approaching=true on backward bounce around midpoint and with live vehiclePosition", () => {
+    const memBounce = createDetectionMemory();
+    const stopA = makeStop("Leppävaara", "E1", 60.2195, 24.8132, "2026-12-07T17:30:00+02:00");
+    const stopB = makeStop("Huopalahti", "H1", 60.2184, 24.8934, "2026-12-07T17:34:00+02:00");
+    const stopC = makeStop("Pasila", "H2", 60.1988, 24.9336, "2026-12-07T17:39:00+02:00");
+
+    const legNoVp: Leg = {
+      ...makeTransitLeg("E", "Helsinki", [stopA, stopB, stopC]),
+      mode: "RAIL",
+    };
+    const connNoVp: Connection = {
+      start: "2026-12-07T17:30:00+02:00",
+      end: "2026-12-07T17:39:00+02:00",
+      legs: [legNoVp],
+    };
+
+    // 1. Just past midpoint (progress ~0.55) -> Huopalahti starts blinking
+    const b1 = detectJourneyState(
+      [connNoVp],
+      60.2189,
+      24.8573,
+      new Date("2026-12-07T17:32:10+02:00"),
+      memBounce
+    );
+    expect(b1?.activeLeg?.stops[1].status).toBe("current");
+    expect(b1?.activeLeg?.approaching).toBe(true);
+
+    // 2. GPS/time bounce slightly back before midpoint (candidateIdx=0, approaching=false)
+    // must keep Huopalahti blinking rather than locking it static at midpoint
+    const b2 = detectJourneyState(
+      [connNoVp],
+      60.219,
+      24.849,
+      new Date("2026-12-07T17:31:50+02:00"),
+      memBounce
+    );
+    expect(b2?.activeLeg?.stops[1].status).toBe("current");
+    expect(b2?.activeLeg?.approaching).toBe(true);
+
+    // 3. With live vehiclePosition past midpoint (> 80m from Huopalahti) -> still blinks
+    const memVp = createDetectionMemory();
+    const legWithVp: Leg = {
+      ...makeTransitLeg("E", "Helsinki", [stopA, stopB, stopC], {
+        lat: 60.2189,
+        lon: 24.86,
+        lastUpdate: "2026-12-07T17:32:20+02:00",
+      }),
+      mode: "RAIL",
+    };
+    const connWithVp: Connection = {
+      start: "2026-12-07T17:30:00+02:00",
+      end: "2026-12-07T17:39:00+02:00",
+      legs: [legWithVp],
+    };
+    const v1 = detectJourneyState(
+      [connWithVp],
+      60.2189,
+      24.86,
+      new Date("2026-12-07T17:32:20+02:00"),
+      memVp
+    );
+    expect(v1?.activeLeg?.stops[1].status).toBe("current");
+    expect(v1?.activeLeg?.approaching).toBe(true);
+
+    // 4. Arriving within 80m of Huopalahti with live vehiclePosition -> turns static green
+    const legAtStop: Leg = {
+      ...makeTransitLeg("E", "Helsinki", [stopA, stopB, stopC], {
+        lat: 60.2184,
+        lon: 24.893,
+        lastUpdate: "2026-12-07T17:34:00+02:00",
+      }),
+      mode: "RAIL",
+    };
+    const v2 = detectJourneyState(
+      [{ ...connWithVp, legs: [legAtStop] }],
+      60.2184,
+      24.893,
+      new Date("2026-12-07T17:34:00+02:00"),
+      memVp
+    );
+    expect(v2?.activeLeg?.stops[1].status).toBe("current");
+    expect(v2?.activeLeg?.approaching).toBe(false);
+  });
+
   it("keeps locked active leg when approaching final stop slightly past estimated arrival despite frequent next departure", () => {
     const mem = createDetectionMemory();
     const leg1: Leg = {

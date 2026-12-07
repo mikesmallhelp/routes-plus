@@ -202,8 +202,18 @@ function getStableStopState(
   }
 
   const prevIdx = Math.min(prev.index, stops.length - 1);
-  // Forward-only lock: never step backwards to already passed stops
-  if (candidateIdx <= prevIdx) {
+  // Forward-only lock: never step backwards to already passed stops.
+  // When candidateIdx < prevIdx (brief bounce back to an earlier stop), preserve
+  // prev.approaching instead of overwriting it with the earlier stop's false state.
+  if (candidateIdx < prevIdx) {
+    memory.stopIndexByLeg.set(key, {
+      index: prevIdx,
+      approaching: prev.approaching,
+      updatedAt: nowMs,
+    });
+    return { index: prevIdx, approaching: prev.approaching };
+  }
+  if (candidateIdx === prevIdx) {
     // Once a stop has been reached (static green), it must never revert to blinking
     const approaching = prev.approaching ? candidateApproaching : false;
     memory.stopIndexByLeg.set(key, { index: prevIdx, approaching, updatedAt: nowMs });
@@ -334,10 +344,11 @@ export function detectActiveLeg(
       const temporal =
         closestStop.distance > STOP_PROXIMITY_OVERRIDE_M ? rawTemporal : null;
       const closestSeg =
-        vehicleDist === null && temporal === null
+        temporal === null
           ? findClosestSegment(stops, userLat, userLon, leg.geometry, stopGeomIndices)
           : null;
       const geometric =
+        vehicleDist === null &&
         closestSeg &&
         closestSeg.distance <= GEOMETRIC_SEGMENT_MAX_DISTANCE_M &&
         nowMs >= getStopTimeMs(stops[closestSeg.segmentIndex]) - STOP_TIME_TOLERANCE_MS &&
