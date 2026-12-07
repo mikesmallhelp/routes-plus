@@ -27,6 +27,8 @@ const STOP_SWITCH_MARGIN_M = 40;
 const AT_STOP_DISTANCE_M = 80;
 const STOP_STATE_MAX_AGE_MS = 30 * 60_000;
 const ACTIVE_LEG_GRACE_MS = 90_000;
+const ACTIVE_LEG_END_GRACE_MS = 4 * 60_000;
+const ACTIVE_LEG_LOCK_MAX_AGE_MS = 120_000;
 const ARRIVAL_GRACE_MS = 45 * 60_000;
 const WAITING_DEPARTURE_GRACE_MS = 60_000;
 const BOARDING_DEPARTURE_MIN_DISTANCE_M = 40;
@@ -144,12 +146,16 @@ function getTemporalSegmentMatch(
   userLon: number,
   nowMs: number,
   geometry?: Coordinates[],
-  stopGeomIndices?: number[]
+  stopGeomIndices?: number[],
+  allowFinalSegmentGrace: boolean = false
 ): { distance: number; stopIndex: number; approaching: boolean } | null {
   if (stops.length < 2) return null;
   for (let i = 0; i < stops.length - 1; i++) {
     const t0 = getStopTimeMs(stops[i]);
-    const t1 = getStopTimeMs(stops[i + 1]);
+    const isFinalSegment = i === stops.length - 2;
+    const t1 =
+      getStopTimeMs(stops[i + 1]) +
+      (allowFinalSegmentGrace && isFinalSegment ? ACTIVE_LEG_END_GRACE_MS : 0);
     if (nowMs < t0 || nowMs > t1) continue;
 
     const proj = projectPointToStopSegment(
@@ -254,6 +260,7 @@ function buildStopsWithStatus(stops: StopCall[], currentIdx: number): StopOnRout
 }
 
 interface Candidate {
+  isPreviouslyActive: boolean;
   matchRank: number;
   timeDistanceMs: number;
   matchDistance: number;
@@ -262,6 +269,11 @@ interface Candidate {
 
 function isBetterCandidate(a: Candidate, b: Candidate | null): boolean {
   if (!b) return true;
+  if (a.isPreviouslyActive !== b.isPreviouslyActive) {
+    // Keep the currently locked leg unless the new candidate is a direct live vehiclePosition match
+    if (a.isPreviouslyActive && b.matchRank > 0) return true;
+    if (b.isPreviouslyActive && a.matchRank > 0) return false;
+  }
   if (a.matchRank !== b.matchRank) return a.matchRank < b.matchRank;
   if (a.timeDistanceMs !== b.timeDistanceMs) return a.timeDistanceMs < b.timeDistanceMs;
   return a.matchDistance < b.matchDistance;
@@ -282,12 +294,20 @@ export function detectActiveLeg(
       const leg = conn.legs[li];
       if (!isTransitLeg(leg)) continue;
 
+      const legKey = getLegKey(leg);
+      const lastActiveAt = memory.activeLegAt.get(legKey);
+      const isPreviouslyActive =
+        lastActiveAt !== undefined && nowMs - lastActiveAt <= ACTIVE_LEG_LOCK_MAX_AGE_MS;
+
       const legStartMs = getEffectiveTimeMs(
         leg.start.scheduledTime,
         leg.start.estimated?.time
       );
       const legEndMs = getEffectiveTimeMs(leg.end.scheduledTime, leg.end.estimated?.time);
-      if (nowMs < legStartMs || nowMs > legEndMs) continue;
+      const effectiveLegEndMs = isPreviouslyActive
+        ? legEndMs + ACTIVE_LEG_END_GRACE_MS
+        : legEndMs;
+      if (nowMs < legStartMs || nowMs > effectiveLegEndMs) continue;
 
       const stops = getLegStops(leg);
       if (stops.length === 0) continue;
@@ -307,7 +327,8 @@ export function detectActiveLeg(
               userLon,
               nowMs,
               leg.geometry,
-              stopGeomIndices
+              stopGeomIndices,
+              isPreviouslyActive
             )
           : null;
       const temporal =
@@ -402,6 +423,7 @@ export function detectActiveLeg(
       const matchRank = vehicleDist !== null ? 0 : temporal ? 1 : geometric ? 2 : 3;
 
       const candidate: Candidate = {
+        isPreviouslyActive,
         matchRank,
         timeDistanceMs: timeDistMs,
         matchDistance: matchDist,
@@ -445,7 +467,7 @@ export function detectActiveLeg(
         leg.start.estimated?.time
       );
       const legEndMs = getEffectiveTimeMs(leg.end.scheduledTime, leg.end.estimated?.time);
-      if (nowMs < legStartMs || nowMs > legEndMs) continue;
+      if (nowMs < legStartMs || nowMs > legEndMs + ACTIVE_LEG_END_GRACE_MS) continue;
 
       const stops = getLegStops(leg);
       if (stops.length === 0) continue;

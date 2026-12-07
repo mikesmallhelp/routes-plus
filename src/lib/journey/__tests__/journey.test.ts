@@ -516,6 +516,91 @@ describe("Journey state machine", () => {
     expect(sArrived?.activeLeg?.approaching).toBe(false);
   });
 
+  it("keeps locked active leg when approaching final stop slightly past estimated arrival despite frequent next departure", () => {
+    const mem = createDetectionMemory();
+    const leg1: Leg = {
+      ...makeTransitLeg("M2", "Mellunmäki", [
+        makeStop("Herttoniemi", "H1", 60.1945, 25.0305, "2026-12-07T17:03:00+02:00"),
+        makeStop("Siilitie", "H2", 60.2035, 25.0445, "2026-12-07T17:05:00+02:00"),
+        makeStop(
+          "Itäkeskus",
+          "H3",
+          60.2096,
+          25.0836,
+          "2026-12-07T17:08:00+02:00",
+          "2026-12-07T17:07:30+02:00",
+          -30
+        ),
+      ]),
+      mode: "SUBWAY",
+      trip: {
+        gtfsId: "HSL:31M2_1655",
+        routeShortName: "M2",
+        tripHeadsign: "Mellunmäki",
+        vehiclePosition: null,
+      },
+    };
+    const leg2: Leg = {
+      ...makeTransitLeg("M2", "Mellunmäki", [
+        makeStop("Herttoniemi", "H1", 60.1945, 25.0305, "2026-12-07T17:08:00+02:00"),
+        makeStop("Siilitie", "H2", 60.2035, 25.0445, "2026-12-07T17:10:00+02:00"),
+        makeStop("Itäkeskus", "H3", 60.2096, 25.0836, "2026-12-07T17:13:00+02:00"),
+      ]),
+      mode: "SUBWAY",
+      trip: {
+        gtfsId: "HSL:31M2_1700",
+        routeShortName: "M2",
+        tripHeadsign: "Mellunmäki",
+        vehiclePosition: null,
+      },
+    };
+    const c1: Connection = {
+      start: "2026-12-07T17:03:00+02:00",
+      end: "2026-12-07T17:07:30+02:00",
+      legs: [leg1],
+    };
+    const c2: Connection = {
+      start: "2026-12-07T17:08:00+02:00",
+      end: "2026-12-07T17:13:00+02:00",
+      legs: [leg2],
+    };
+
+    // 1. At 17:06:30 between Siilitie and Itäkeskus -> locked onto 17:08 trip
+    const st1 = detectJourneyState(
+      [c1, c2],
+      60.2065,
+      25.064,
+      new Date("2026-12-07T17:06:30+02:00"),
+      mem
+    );
+    expect(st1?.mode).toBe("on-vehicle");
+    expect(st1?.activeLeg?.leg.trip?.gtfsId).toBe("HSL:31M2_1655");
+
+    // 2. At 17:08:00, ~300m before Itäkeskus (30s past optimistic 17:07:30 estimate) ->
+    // must stay on first trip and NOT jump to 17:13 trip
+    const st2 = detectJourneyState(
+      [c1, c2],
+      60.2088,
+      25.0785,
+      new Date("2026-12-07T17:08:00+02:00"),
+      mem
+    );
+    expect(st2?.mode).toBe("on-vehicle");
+    expect(st2?.activeLeg?.leg.trip?.gtfsId).toBe("HSL:31M2_1655");
+    expect(st2?.activeLeg?.approaching).toBe(true);
+
+    // 3. Arriving at Itäkeskus (within 80m) -> transitions cleanly to arrived
+    const st3 = detectJourneyState(
+      [c1, c2],
+      60.2096,
+      25.0836,
+      new Date("2026-12-07T17:08:20+02:00"),
+      mem
+    );
+    expect(st3?.mode).toBe("arrived");
+    expect(st3?.activeLeg?.leg.trip?.gtfsId).toBe("HSL:31M2_1655");
+  });
+
   it("detects arrived at final transit stop with remaining walk", () => {
     const state = detectJourneyState(
       [conn],
