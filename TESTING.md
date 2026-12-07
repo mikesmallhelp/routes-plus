@@ -41,6 +41,7 @@ Tarkista käyttöliittymästä:
 - [ ] Odotetaan `530`-bussia Lehtimäessä.
 - [ ] Seuraavaksi avattuna on `530`-bussi.
 - [ ] Avatun `530`-bussin Lehtimäen pysäkkiaikataulu täsmää `Saapuu pysäkille` -kortin odotusaikaan.
+- [ ] Päivitetty kellonaika lisättynä odotusajalla pitää täsmätä Lehtimäen pysäkkiaikatauluun.
 - [ ] Tulevista kulkuvälineistä (`530`, `560`) näytetään enintään 6 ensimmäistä pysäkkiä, välissä kolme pistettä (`⋮`) ja viimeinen pysäkki.
 - [ ] `530`-bussin jälkeen Iskostiellä näkyy odotusaika.
 - [ ] `560`-bussi lähtee `530`-bussin jälkeen.
@@ -61,7 +62,7 @@ NEXT_PUBLIC_MOCK_VEHICLE_STOP_LAST=V1307
 Tarkista käyttöliittymästä:
 - [ ] Matkustettu: `Kävely → Lehtimäki`.
 - [ ] `530`-bussi avattuna `Matkalla`-tilassa.
-- [ ] Näkyy joku `530`-bussin pysäkki joko staattisena tai vilkkuvana vihreänä.
+- [ ] Näkyy joku `530`-bussin pysäkki joko staattisena tai vilkkuvana vihreänä. Tämän pysäkin aika pitää olla lähellä päivitettyä kellonaikaa.
 - [ ] Näkyy odotusaika Iskostiellä.
 - [ ] `560` näkyy `530`:n jälkeen (enintään 6 ensimmäistä pysäkkiä + `⋮` + viimeinen pysäkki).
 - [ ] `530`-bussin saapumisaika Iskostielle + odotusaika = `560`-lähtöaika.
@@ -78,7 +79,7 @@ NEXT_PUBLIC_MOCK_STOP=V1597
 
 Tarkista käyttöliittymästä:
 - [ ] Matkustettu: `Kävely → Lehtimäki` ja `530 Lehtimäki → Iskostie`.
-- [ ] Päivitetty kellonaika on ennen bussin lähtöaikaa.
+- [ ] Päivitetty kellonaika on ennen bussin lähtöaikaa. Päivitetty kellonaika lisättynä odotusajalla pitää vastata Iskostien pysäkkiaikaa.
 - [ ] Odotetaan `560`-bussia Iskostiellä.
 - [ ] Seuraavaksi avattuna on `560`-bussi.
 - [ ] Avatun `560`-bussin Iskostien pysäkkiaikataulu täsmää `Saapuu pysäkille` -kortin odotusaikaan (enintään 6 ensimmäistä pysäkkiä + `⋮` + viimeinen pysäkki).
@@ -98,7 +99,7 @@ NEXT_PUBLIC_MOCK_VEHICLE_STOP_LAST=H3266
 Tarkista käyttöliittymästä:
 - [ ] Matkustettu: `Kävely → Lehtimäki` ja `530 Lehtimäki → Iskostie`.
 - [ ] `560`-bussi avattuna `Matkalla`-tilassa.
-- [ ] Näkyy joku `560`-bussin pysäkki joko staattisena tai vilkkuvana vihreänä.
+- [ ] Näkyy joku `560`-bussin pysäkki joko staattisena tai vilkkuvana vihreänä. Tämän pysäkin aika pitää olla lähellä päivitettyä kellonaikaa.
 - [ ] `560`-bussin jälkeen näkyy kävely, jonka alkuaika on sama kuin viimeiselle pysäkille saapumisaika.
 
 ### 6. Malmin sairaalan pysäkki
