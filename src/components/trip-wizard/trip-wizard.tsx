@@ -72,7 +72,7 @@ export function TripWizard() {
           body: JSON.stringify({
             origin: origin.coordinates,
             destination: dest.coordinates,
-            numItineraries: 5,
+            numItineraries: 15,
           }),
         });
         if (!res.ok) throw new Error("Route search failed");

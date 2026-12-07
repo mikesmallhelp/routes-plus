@@ -15,12 +15,15 @@ const ROUTING_URL = "https://api.digitransit.fi/routing/v2/hsl/gtfs/v1";
 const HSL_BOUNDARY_RECT =
   "boundary.rect.min_lat=60.0&boundary.rect.max_lat=60.6&boundary.rect.min_lon=24.0&boundary.rect.max_lon=25.2";
 
-const MINIMUM_ROUTE_RESULTS = 5;
+const DEFAULT_TARGET_RESULTS = 15;
 const ROUTE_FALLBACK_OFFSETS_MS = [
   30 * 60 * 1000,
   60 * 60 * 1000,
   2 * 60 * 60 * 1000,
   4 * 60 * 60 * 1000,
+  8 * 60 * 60 * 1000,
+  12 * 60 * 60 * 1000,
+  24 * 60 * 60 * 1000,
 ];
 
 const HSL_MUNICIPALITIES = new Set([
@@ -436,9 +439,10 @@ export async function fetchRoutes(
 
   const connections = await fetchAt(startTime);
   const seen = new Set(connections.map(connectionKey));
+  const targetResults = Math.min(numItineraries, DEFAULT_TARGET_RESULTS);
 
   for (const offsetMs of ROUTE_FALLBACK_OFFSETS_MS) {
-    if (connections.length >= MINIMUM_ROUTE_RESULTS) break;
+    if (connections.length >= targetResults) break;
     const more = await fetchAt(new Date(startTime.getTime() + offsetMs));
     for (const conn of more) {
       const key = connectionKey(conn);
@@ -449,9 +453,9 @@ export async function fetchRoutes(
     }
   }
 
-  return connections.sort(
-    (a, b) => new Date(a.start).getTime() - new Date(b.start).getTime()
-  );
+  return connections
+    .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime())
+    .slice(0, numItineraries);
 }
 
 const STOP_DEPARTURES_QUERY = `

@@ -109,7 +109,7 @@ Kuvat ovat mobiilipainotteisia rautalankamalleja (kapea yksipalstainen asettelu,
 ```
 - Linjanappia napauttamalla tila kiertää järjestyksessä: `ei valintaa → sisällytä (vihreä ✓) → poista (punainen yliviivattu ✕) → ei valintaa`.
 - `Kaikki valitut` (`AND`) vaatii, että kaikki vihreät linjat ovat yhteydessä; `Jokin valituista` (`OR`) vaatii vähintään yhden. Punaisella poistetut linjat suljetaan aina pois.
-- `Yhteys`-kortit näyttävät haetut reitit ja päivittyvät heti suodattimien mukaan (kulkuneuvoikoni, lähtö- ja poistumispysäkki koodeineen, linja ja kellonajat).
+- `Yhteys`-kortit näyttävät haetut reitit (tavoitteena enintään 15 seuraavaa yhteyttä) ja päivittyvät heti suodattimien mukaan (kulkuneuvoikoni, lähtö- ja poistumispysäkki koodeineen, linja ja kellonajat).
 - `Keskeytä` palaa lisäämättä matkaa. `Matka valmis` tallentaa matkan suodattimineen, minkä jälkeen voi lisätä uuden matkan tai siirtyä reaaliaikaiseen seurantaan.
 
 ### 3.4 Reaaliaikainen seuranta – yleisnäkymä
