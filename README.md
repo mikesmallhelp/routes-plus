@@ -41,7 +41,10 @@ pnpm build    # Prisma generate + Next.js-tuotantokäännös
 ```
 
 ### 5. Julkaisu (Vercel)
-1. Aja `PRISMA_DATABASE_URL="<tuotantokanta>" pnpm exec prisma db push` tuotantotietokantaan.
-2. Lisää samat ympäristömuuttujat Vercelin projektiasetuksiin (ilman lainausmerkkejä) ja lisää Google Cloud Consoleen tuotannon callback-osoite `https://<domain>/api/auth/callback/google`.
+
+Tuotantoon omat ympäristömuuttujat suositeltuja.
+
+1. Aja `PRISMA_DATABASE_URL="<tuotantokanta>"` arvo komennolla `pnpm exec prisma db push` tuotantotietokantaan.
+2. Lisää ympäristömuuttujat Vercelin projektiasetuksiin (ilman lainausmerkkejä) ja lisää Google Cloud Consolen asetuksiin tuotannon callback-osoite `https://<domain>/api/auth/callback/google`.
 3. Julkaise projekti (`git push` / Vercel Deploy).
 
