@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { mapStopCalls, parseIsoDurationSeconds } from "@/lib/digitransit";
+import { computeMinutesUntil, effectiveDelayMinutes } from "@/lib/format";
 import { decodePolyline } from "@/lib/geo";
+import {
+  evaluateVehicleApproach,
+  getApproachLookupKey,
+} from "@/lib/journey/vehicle-approach";
 import {
   filterConnections,
   filterContinuationConnections,
@@ -363,6 +368,110 @@ describe("Filters and summaries", () => {
       startTime: "2026-12-07T18:02:00+02:00",
       endTime: "2026-12-07T18:07:00+02:00",
     });
+  });
+
+  it("computes minutesUntil relative to now and suppresses early badge once predicted time is past", () => {
+    const nowMs = new Date("2026-12-14T15:54:00+02:00").getTime();
+    const sched = "2026-12-14T15:54:00+02:00";
+    const rt = "2026-12-14T15:53:20+02:00";
+
+    // Must be 0 min at 15:54:00 when stop time is 15:53:20, not 1 min
+    expect(computeMinutesUntil(rt, nowMs)).toBe(0);
+    // Must not show "1 min etuajassa" once 15:53:20 is already in the past
+    expect(effectiveDelayMinutes(sched, rt, -40, nowMs)).toBeNull();
+    // Future early arrival still shows -1
+    expect(
+      effectiveDelayMinutes(
+        sched,
+        rt,
+        -40,
+        new Date("2026-12-14T15:51:00+02:00").getTime()
+      )
+    ).toBe(-1);
+  });
+
+  it("evaluates vehicle approach from GTFS-RT position and keeps delayed bus in waiting mode", () => {
+    const tripStops = [
+      { gtfsId: "HSL:0", code: "E1", lat: 60.214, lon: 24.653, scheduledMs: new Date("2026-12-14T15:50:00+02:00").getTime() },
+      { gtfsId: "HSL:1", code: "E2", lat: 60.218, lon: 24.651, scheduledMs: new Date("2026-12-14T15:52:00+02:00").getTime() },
+      { gtfsId: "HSL:2", code: "E6305", lat: 60.2215, lon: 24.6508, scheduledMs: new Date("2026-12-14T15:54:00+02:00").getTime() },
+      { gtfsId: "HSL:3", code: "E4", lat: 60.226, lon: 24.645, scheduledMs: new Date("2026-12-14T15:57:00+02:00").getTime() },
+    ];
+    const boardingStop = tripStops[2];
+    const nowMs = new Date("2026-12-14T15:56:00+02:00").getTime();
+
+    // 1. Bus is still upstream between stop 1 and stop 2 (2 min late) -> approaching!
+    const upstream = evaluateVehicleApproach({
+      vehiclePos: { latitude: 60.2195, longitude: 24.6509 },
+      tripStops,
+      boardingStop,
+      nowMs,
+    });
+    expect(upstream.status).toBe("approaching");
+    expect(upstream.delaySeconds).toBeGreaterThanOrEqual(120);
+
+    // 2. Bus has passed boarding stop toward stop 3 -> passed!
+    const downstream = evaluateVehicleApproach({
+      vehiclePos: { latitude: 60.224, longitude: 24.648 },
+      tripStops,
+      boardingStop,
+      nowMs,
+    });
+    expect(downstream.status).toBe("passed");
+
+    // 3. In detectJourneyState & pickWaitingContinuation, delayed bus (247) stays selected
+    // over next departure 26 min later when approach === "approaching"
+    const leg247 = makeTransitLeg("247", "Kolmperänristi", [
+      makeStop("Miilukorventie", "E6305", 60.2215, 24.6508, "2026-12-14T15:54:00+02:00"),
+      makeStop("Kolmperänristi", "E6412", 60.2527, 24.5244, "2026-12-14T16:10:00+02:00"),
+    ]);
+    const legNext = makeTransitLeg("245", "Nuuksionpää", [
+      makeStop("Miilukorventie", "E6305", 60.2215, 24.6508, "2026-12-14T16:22:00+02:00"),
+      makeStop("Kolmperänristi", "E6412", 60.2527, 24.5244, "2026-12-14T16:38:00+02:00"),
+    ]);
+    const c247: Connection = {
+      start: "2026-12-14T15:54:00+02:00",
+      end: "2026-12-14T16:10:00+02:00",
+      legs: [leg247],
+    };
+    const cNext: Connection = {
+      start: "2026-12-14T16:22:00+02:00",
+      end: "2026-12-14T16:38:00+02:00",
+      legs: [legNext],
+    };
+
+    const approachMap = { [getApproachLookupKey(leg247)]: upstream };
+    const stKeep = detectJourneyState(
+      [c247, cNext],
+      60.2215,
+      24.6508,
+      new Date(nowMs),
+      createDetectionMemory(),
+      approachMap
+    );
+    expect(stKeep?.mode).toBe("waiting");
+    expect(stKeep?.upcomingArrival?.routeShortName).toBe("247");
+    expect(
+      pickWaitingContinuation(
+        [c247, cNext],
+        { latitude: 60.2215, longitude: 24.6508 },
+        undefined,
+        nowMs,
+        approachMap
+      )
+    ).toBe(c247);
+
+    // 4. Once approach === "passed", immediately switches to next departure
+    const stPassed = detectJourneyState(
+      [c247, cNext],
+      60.2215,
+      24.6508,
+      new Date(nowMs),
+      createDetectionMemory(),
+      { [getApproachLookupKey(leg247)]: downstream }
+    );
+    expect(stPassed?.mode).toBe("waiting");
+    expect(stPassed?.upcomingArrival?.routeShortName).toBe("245");
   });
 });
 

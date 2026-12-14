@@ -9,11 +9,13 @@ import type {
   SavedTrip,
   UpcomingArrival,
 } from "@/lib/types";
+import { distanceMeters } from "@/lib/geo";
 import { dedupeConnections, pickWaitingContinuation } from "@/lib/journey/filters";
 import {
   extractContinuationLegs,
   splitContinuationChain,
 } from "@/lib/journey/continuation";
+import { getApproachLookupKey } from "@/lib/journey/vehicle-approach";
 import {
   createDetectionMemory,
   detectJourneyState,
@@ -21,6 +23,8 @@ import {
 } from "@/lib/journey/journey-state";
 import { useLiveContinuation, useLiveRoutes } from "@/hooks/use-live-routes";
 import { useNow } from "@/hooks/use-now";
+import { useVehicleApproach } from "@/hooks/use-vehicle-approach";
+import type { VehicleApproachCandidate } from "@/lib/vehicle-approach-server";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConnectionCard } from "@/components/trip-wizard/connection-card";
@@ -183,6 +187,46 @@ export function LiveTripCard({
     [detectionConnections, waitingDetectionConnections]
   );
 
+  const approachCandidates = useMemo(() => {
+    if (!userPos || allDetectionConnections.length === 0) return [];
+    const byKey = new Map<string, VehicleApproachCandidate>();
+    for (const conn of allDetectionConnections) {
+      for (const leg of conn.legs) {
+        if (leg.mode === "WALK" || !leg.trip || !leg.from.stop) continue;
+        const dist = distanceMeters(
+          userPos.latitude,
+          userPos.longitude,
+          leg.from.lat,
+          leg.from.lon
+        );
+        if (dist > 150) continue;
+        const startMs = new Date(
+          leg.start.estimated?.time ?? leg.start.scheduledTime
+        ).getTime();
+        if (startMs < now - 10 * 60_000 || startMs > now + 3 * 60_000) continue;
+
+        const key = getApproachLookupKey(leg);
+        if (!byKey.has(key)) {
+          byKey.set(key, {
+            key,
+            gtfsId: leg.trip.gtfsId,
+            routeShortName: leg.trip.routeShortName,
+            directionId: leg.trip.directionId,
+            headsign: leg.trip.tripHeadsign,
+            stopGtfsId: leg.from.stop.gtfsId,
+            stopCode: leg.from.stop.code,
+            stopLat: leg.from.lat,
+            stopLon: leg.from.lon,
+            scheduledTime: leg.start.scheduledTime,
+          });
+        }
+      }
+    }
+    return Array.from(byKey.values()).slice(0, 5);
+  }, [userPos, allDetectionConnections, now]);
+
+  const approachByKey = useVehicleApproach(approachCandidates);
+
   const detectionSignature = useMemo(
     () =>
       allDetectionConnections
@@ -203,8 +247,17 @@ export function LiveTripCard({
     [allDetectionConnections]
   );
 
+  const approachSignature = useMemo(
+    () =>
+      Object.entries(approachByKey)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([k, v]) => `${k}:${v.status}:${v.estimatedTime ?? ""}`)
+        .join(";"),
+    [approachByKey]
+  );
+
   const detectionKey = userPos
-    ? `${userPos.latitude.toFixed(5)},${userPos.longitude.toFixed(5)},${now},${detectionSignature}`
+    ? `${userPos.latitude.toFixed(5)},${userPos.longitude.toFixed(5)},${now},${detectionSignature}|${approachSignature}`
     : "no-pos";
 
   if (detection.key !== detectionKey) {
@@ -219,7 +272,8 @@ export function LiveTripCard({
             userPos.latitude,
             userPos.longitude,
             new Date(now),
-            nextMemory
+            nextMemory,
+            approachByKey
           )
         : null;
     setDetection({
@@ -256,23 +310,55 @@ export function LiveTripCard({
       continuationConnections,
       { latitude: currentLeg.from.lat, longitude: currentLeg.from.lon },
       currentLeg.trip?.routeShortName,
-      now
+      now,
+      approachByKey
     );
-  }, [journeyState?.mode, currentLeg, continuationConnections, now]);
+  }, [journeyState?.mode, currentLeg, continuationConnections, now, approachByKey]);
 
   const waitingFirstTransitIdx = bestWaitingConnection
     ? bestWaitingConnection.legs.findIndex((l) => l.mode !== "WALK" && l.trip !== null)
     : -1;
-  const effectiveWaitingLeg =
+  const rawWaitingLeg =
     waitingFirstTransitIdx >= 0
       ? bestWaitingConnection!.legs[waitingFirstTransitIdx]
       : currentLeg;
 
+  const effectiveWaitingLeg = useMemo(() => {
+    if (!rawWaitingLeg) return null;
+    const approach = approachByKey[getApproachLookupKey(rawWaitingLeg)];
+    if (!approach?.estimatedTime) return rawWaitingLeg;
+
+    const updatedStopCalls = rawWaitingLeg.stopCalls.map((sc, idx) =>
+      idx === 0
+        ? {
+            ...sc,
+            realtimeTime: approach.estimatedTime,
+            delaySeconds: approach.delaySeconds ?? sc.delaySeconds,
+          }
+        : sc
+    );
+
+    return {
+      ...rawWaitingLeg,
+      start: {
+        ...rawWaitingLeg.start,
+        estimated: {
+          time: approach.estimatedTime,
+          delaySeconds: approach.delaySeconds,
+        },
+      },
+      stopCalls: updatedStopCalls,
+    };
+  }, [rawWaitingLeg, approachByKey]);
+
   const effectiveWaitingArrival: UpcomingArrival | undefined = useMemo(() => {
     if (journeyState?.mode !== "waiting") return undefined;
     if (!effectiveWaitingLeg?.trip) return journeyState.upcomingArrival;
+    const approach = approachByKey[getApproachLookupKey(effectiveWaitingLeg)];
     const startIso =
-      effectiveWaitingLeg.start.estimated?.time ?? effectiveWaitingLeg.start.scheduledTime;
+      approach?.estimatedTime ??
+      effectiveWaitingLeg.start.estimated?.time ??
+      effectiveWaitingLeg.start.scheduledTime;
     return {
       routeShortName: effectiveWaitingLeg.trip.routeShortName,
       headsign: effectiveWaitingLeg.trip.tripHeadsign,
@@ -285,10 +371,11 @@ export function LiveTripCard({
         Math.round((new Date(startIso).getTime() - now) / 60_000)
       ),
       scheduledTime: effectiveWaitingLeg.start.scheduledTime,
-      realtimeTime: effectiveWaitingLeg.start.estimated?.time,
-      delaySeconds: effectiveWaitingLeg.start.estimated?.delaySeconds,
+      realtimeTime: approach?.estimatedTime ?? effectiveWaitingLeg.start.estimated?.time,
+      delaySeconds:
+        approach?.delaySeconds ?? effectiveWaitingLeg.start.estimated?.delaySeconds,
     };
-  }, [journeyState, effectiveWaitingLeg, now]);
+  }, [journeyState, effectiveWaitingLeg, approachByKey, now]);
 
   const waitingTailLegs = useMemo(() => {
     if (journeyState?.mode !== "waiting") return [];

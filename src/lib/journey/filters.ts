@@ -1,5 +1,12 @@
 import { distanceMeters } from "../geo";
-import type { Connection, Coordinates, FilterMode, SavedTrip } from "../types";
+import type {
+  Connection,
+  Coordinates,
+  FilterMode,
+  SavedTrip,
+  VehicleApproachResult,
+} from "../types";
+import { getApproachLookupKey } from "./vehicle-approach";
 
 export function connectionKey(connection: Connection): string {
   const legs = connection.legs
@@ -89,13 +96,15 @@ export function filterContinuationConnections(
 }
 
 const WAITING_CONTINUATION_MAX_DISTANCE_M = 150;
-const WAITING_DEPARTURE_GRACE_MS = 60_000;
+const WAITING_DEPARTURE_GRACE_MS = 2 * 60_000;
+const WAITING_APPROACHING_MAX_AGE_MS = 10 * 60_000;
 
 export function pickWaitingContinuation(
   connections: Connection[],
   waitingStopCoords: Coordinates,
   expectedRouteShortName: string | null | undefined,
-  nowMs: number
+  nowMs: number,
+  approachByKey: Record<string, VehicleApproachResult> = {}
 ): Connection | null {
   let best: { connection: Connection; startMs: number; endMs: number } | null = null;
 
@@ -118,10 +127,19 @@ export function pickWaitingContinuation(
     );
     if (dist > WAITING_CONTINUATION_MAX_DISTANCE_M) continue;
 
+    const approach = approachByKey[getApproachLookupKey(firstTransit)];
+    if (approach?.status === "passed") continue;
+
     const startMs = new Date(
-      firstTransit.start.estimated?.time ?? firstTransit.start.scheduledTime
+      approach?.estimatedTime ??
+        firstTransit.start.estimated?.time ??
+        firstTransit.start.scheduledTime
     ).getTime();
-    if (startMs < nowMs - WAITING_DEPARTURE_GRACE_MS) continue;
+    const allowedGraceMs =
+      approach?.status === "approaching"
+        ? WAITING_APPROACHING_MAX_AGE_MS
+        : WAITING_DEPARTURE_GRACE_MS;
+    if (startMs < nowMs - allowedGraceMs) continue;
 
     const endMs = new Date(conn.end).getTime();
     if (

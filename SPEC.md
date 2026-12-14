@@ -282,7 +282,7 @@ Matkan seurannassa on neljä tilaa: `yleisnäkymä` (ei aktiivista osumaa), `odo
 
 ### Vaihe 2 – Jatkoreitin haku vaihtopysäkiltä tai odotuspysäkiltä eteenpäin
 1. Kun vaihe 1 tunnistaa käyttäjän olevan kulkuvälineessä (`530`), käynnistetään toinen reittihaku (`planConnection`) osuuden poistumispysäkin koordinaateista (`Iskostie`) lopulliseen määränpäähän (`Talvelantie 6`) lähtöaikana poistumispysäkin reaaliaikainen saapumisaika.
-2. Kun vaihe 1 tunnistaa käyttäjän olevan `odottaa pysäkillä` -tilassa, Vaihe 2 tarkistaa reitin suoraan odotuspysäkiltä nykyhetkestä (`now`) alkaen. Näin aiempi ehdittävä vuoro ja sen täsmällinen jatkoreitti nousevat ensisijaiseksi näytettäväksi ja seurattavaksi reitiksi, vaikka koko matkan haku olisi ehdottanut myöhempää lähtöä.
+2. Kun vaihe 1 tunnistaa käyttäjän olevan `odottaa pysäkillä` -tilassa, Vaihe 2 tarkistaa reitin suoraan odotuspysäkiltä nykyhetkestä (lookback `-10 min`) alkaen. Näin aiempi ehdittävä vuoro ja sen täsmällinen jatkoreitti nousevat ensisijaiseksi näytettäväksi ja seurattavaksi reitiksi, vaikka koko matkan haku olisi ehdottanut myöhempää lähtöä. Jos vuoro on hieman myöhässä, `/api/vehicle-approach` tarkistaa `stoptimesForServiceDate`-ennusteen ja HSL:n GTFS-RT-ajoneuvosijainnin (`trip.stoptimes`) perusteella, onko ajoneuvo vasta tulossa pysäkkiä edeltävällä reitillä (säilytetään aktiivisena jopa 10 min) vai jo ohittanut pysäkin.
 3. Jatkohaku palauttaa tarkan tulevan ketjun kyseiseltä pysäkiltä (esim. `Odotus: Iskostie`, bussi `560` ja loppukävely), mikä reagoi myöhästymisiin ja reittimuutoksiin ilman riippuvuutta alkuperäisen haun vanhoihin jatkoyhteyksiin. Huomioi, että kulkuvälineen vaihdoissa voi tulla kävely toiselle pysäkille (esim. juna-asemalta metroon tai tien yli toiselle pysäkille, eri pysäkkikoodi), jolloin kävely näytetään kävelykorttina ennen mahdollista kävelyn jälkeistä odotusaikaa. Samalla pysäkillä vaihdettaessa näytetään suoraan odotuskortti.
 4. Jatko-osuudet suodatetaan tiukasti tallennetun matkan liikennevälinevalintojen mukaan (`AND`-tilassa vaaditaan jäljellä olevat valitut linjat; poissuljetut linjat rajataan aina pois).
 
@@ -291,7 +291,7 @@ Matkan seurannassa on neljä tilaa: `yleisnäkymä` (ei aktiivista osumaa), `odo
 ## 6. Rajapinnat (API-reitit ja Digitransit)
 Kaikki Digitransit-kutsut tehdään palvelimen API-reittien kautta, jotta `DIGITRANSIT_API_KEY` ei koskaan vuoda selaimeen.
 
-- **Digitransit Routing v2:** `planConnection` (haetaan osuuden jokaisen pysäkin tarkat aikataulu- ja reaaliajat suoraan `Leg.stopCalls`-kentästä sen sijaan, että välipysäkkien aikoja arvioitaisiin matkan pituuden mukaan, sekä `pattern.vehiclePositions` ajoneuvon sijaintiin), `stop.stoptimesForServiceDate` (pysäkin seuraavat ja edelliset lähdöt).
+- **Digitransit Routing v2:** `planConnection` (haetaan osuuden jokaisen pysäkin tarkat aikataulu- ja reaaliajat suoraan `Leg.stopCalls`-kentästä sen sijaan, että välipysäkkien aikoja arvioitaisiin matkan pituuden mukaan, sekä `pattern.vehiclePositions` ajoneuvon sijaintiin), `stop.stoptimesForServiceDate` (pysäkin seuraavat ja edelliset lähdöt), `trip.stoptimes` (vuoron pysäkkiketju myöhästyneen ajoneuvon lähestymistarkistukseen).
 - **Digitransit Geocoding v1:** `/autocomplete` (kirjoituskenttien HSL-kuntarajattu haku), `/search` (tarkka osoite- ja pysäkkigeokoodaus).
 - **Sisäiset API-reitit:**
   - `/api/auth/[...nextauth]` – Google OAuth -kirjautuminen ja istunnonhallinta
@@ -301,5 +301,6 @@ Kaikki Digitransit-kutsut tehdään palvelimen API-reittien kautta, jotta `DIGIT
   - `/api/routes` – hakee reittiyhteydet nykyhetkellä tai annetulla kellonajalla
   - `/api/stop-departures` – palauttaa pysäkin tulevat aikataulu- ja reaaliaikalähdöt
   - `/api/previous-departure` – palauttaa annetun linjan edellisen lähdön pysäkiltä (`Edellinen lähtö` -tarkistukseen)
+  - `/api/vehicle-approach` (`POST`) – tarkistaa odotettavien vuorojen lähestymistilan (`approaching` / `passed` / `unknown`) pysäkkien reaaliaikatiedoista ja HSL GTFS-RT-ajoneuvosijainnista
   - `/api/admin/usage` (`GET`) – palauttaa vain `ADMIN`-käyttäjälle (`403` muille) 24 h ja 30 vrk Top 5 Digitransit-kutsutilastot
   - `/api/mock-user-position` – kehitystilan kiinteä pysäkki- tai GTFS-RT-ajoneuvomock.

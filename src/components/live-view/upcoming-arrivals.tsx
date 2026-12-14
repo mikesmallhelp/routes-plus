@@ -1,7 +1,7 @@
 "use client";
 
 import type { UpcomingArrival } from "@/lib/types";
-import { delayMinutes } from "@/lib/format";
+import { computeMinutesUntil, effectiveDelayMinutes } from "@/lib/format";
 import { useNow } from "@/hooks/use-now";
 import { useStopDepartures } from "@/hooks/use-stop-departures";
 import { Badge } from "@/components/ui/badge";
@@ -17,7 +17,7 @@ export function UpcomingArrivals({
   arrival,
   excludedVehicles,
 }: UpcomingArrivalsProps) {
-  const now = useNow();
+  const now = useNow(10_000);
   const departures = useStopDepartures(
     arrival.stopGtfsId,
     new Date(now - 60_000).toISOString(),
@@ -31,6 +31,13 @@ export function UpcomingArrivals({
     (d) =>
       Math.abs(new Date(d.scheduledTime).getTime() - arrivalScheduledMs) <= 90_000
   );
+  const effectiveTime = live
+    ? live.realtimeTime ?? live.scheduledTime
+    : arrival.realtimeTime ?? arrival.scheduledTime;
+  const scheduledTime = live ? live.scheduledTime : arrival.scheduledTime;
+  const realtimeTime = live ? live.realtimeTime : arrival.realtimeTime;
+  const delaySeconds = live ? live.delaySeconds : arrival.delaySeconds;
+
   const display = live
     ? {
         routeShortName: live.routeShortName,
@@ -38,12 +45,19 @@ export function UpcomingArrivals({
         headsign: live.headsign,
         stopName: live.stopName,
         stopCode: live.stopCode,
-        minutesUntil: live.minutesUntil,
-        delaySeconds: live.delaySeconds,
+        minutesUntil: computeMinutesUntil(effectiveTime, now),
       }
-    : arrival;
+    : {
+        ...arrival,
+        minutesUntil: computeMinutesUntil(effectiveTime, now),
+      };
 
-  const delayMin = delayMinutes(display.delaySeconds);
+  const delayMin = effectiveDelayMinutes(
+    scheduledTime,
+    realtimeTime,
+    delaySeconds,
+    now
+  );
 
   return (
     <Card className="w-full border-blue-400 border-2">

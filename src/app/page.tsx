@@ -26,7 +26,7 @@ function AppContent({ isAdmin }: { isAdmin: boolean }) {
         <TripWizard />
       )}
       <footer className="mt-10 border-t pt-4 text-center text-xs text-muted-foreground">
-        Versio {packageJson.version}, 7.12.2026 19:22
+        Versio {packageJson.version}, 14.12.2026 20:41
       </footer>
       {isAdmin && <AdminUsageFooter />}
     </main>

@@ -1,7 +1,7 @@
 "use client";
 
 import type { Leg } from "@/lib/types";
-import { delayMinutes, formatTime } from "@/lib/format";
+import { delayMinutes, effectiveDelayMinutes, formatTime } from "@/lib/format";
 import { buildUpcomingStopEntries, getLegStops } from "@/lib/journey/stop-list";
 import { useNow } from "@/hooks/use-now";
 import { usePreviousDeparture } from "@/hooks/use-stop-departures";
@@ -37,10 +37,19 @@ export function UpcomingTripCard({
     (!earliestCatchTime ||
       new Date(prevTime!).getTime() >= new Date(earliestCatchTime).getTime());
 
-  const headerDelayMin =
+  const rawHeaderDelay =
     delayMinutes(leg.start.estimated?.delaySeconds) ??
     stops.map((s) => delayMinutes(s.delaySeconds)).find((d) => d !== null) ??
     null;
+  const headerDelayMin =
+    rawHeaderDelay !== null && rawHeaderDelay < 0
+      ? effectiveDelayMinutes(
+          leg.start.scheduledTime,
+          leg.start.estimated?.time,
+          rawHeaderDelay * 60,
+          now
+        )
+      : rawHeaderDelay;
 
   return (
     <Card className="w-full border-blue-400 border-2">

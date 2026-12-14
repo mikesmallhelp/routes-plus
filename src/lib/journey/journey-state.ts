@@ -12,8 +12,10 @@ import type {
   StopCall,
   StopOnRoute,
   UpcomingArrival,
+  VehicleApproachResult,
 } from "../types";
 import { getLegStops } from "./stop-list";
+import { getApproachLookupKey } from "./vehicle-approach";
 
 const MAX_STOP_DISTANCE_M = 500;
 const WAITING_STOP_MAX_DISTANCE_M = 150;
@@ -30,7 +32,8 @@ const ACTIVE_LEG_GRACE_MS = 90_000;
 const ACTIVE_LEG_END_GRACE_MS = 4 * 60_000;
 const ACTIVE_LEG_LOCK_MAX_AGE_MS = 120_000;
 const ARRIVAL_GRACE_MS = 45 * 60_000;
-const WAITING_DEPARTURE_GRACE_MS = 60_000;
+const WAITING_DEPARTURE_GRACE_MS = 2 * 60_000;
+const WAITING_APPROACHING_MAX_AGE_MS = 10 * 60_000;
 const BOARDING_DEPARTURE_MIN_DISTANCE_M = 40;
 
 export interface DetectionMemory {
@@ -513,8 +516,15 @@ function getWaitingAnchorDistance(
   return distanceMeters(userLat, userLon, leg.from.lat, leg.from.lon);
 }
 
-function makeUpcomingArrival(leg: Leg, nowMs: number): UpcomingArrival {
-  const startMs = getEffectiveTimeMs(leg.start.scheduledTime, leg.start.estimated?.time);
+function makeUpcomingArrival(
+  leg: Leg,
+  nowMs: number,
+  approach?: VehicleApproachResult
+): UpcomingArrival {
+  const realtimeTime = approach?.estimatedTime ?? leg.start.estimated?.time;
+  const startMs = getEffectiveTimeMs(leg.start.scheduledTime, realtimeTime);
+  const delaySeconds =
+    approach?.delaySeconds ?? computeDelaySeconds(leg.start.scheduledTime, leg.start.estimated);
   return {
     routeShortName: leg.trip!.routeShortName,
     headsign: leg.trip!.tripHeadsign,
@@ -524,8 +534,8 @@ function makeUpcomingArrival(leg: Leg, nowMs: number): UpcomingArrival {
     stopGtfsId: leg.from.stop?.gtfsId,
     minutesUntil: Math.max(0, Math.round((startMs - nowMs) / 60_000)),
     scheduledTime: leg.start.scheduledTime,
-    realtimeTime: leg.start.estimated?.time,
-    delaySeconds: computeDelaySeconds(leg.start.scheduledTime, leg.start.estimated),
+    realtimeTime,
+    delaySeconds,
   };
 }
 
@@ -534,7 +544,8 @@ export function detectJourneyState(
   userLat: number,
   userLon: number,
   now: Date = new Date(),
-  memory: DetectionMemory = createDetectionMemory()
+  memory: DetectionMemory = createDetectionMemory(),
+  approachByKey: Record<string, VehicleApproachResult> = {}
 ): JourneyState | null {
   if (!Number.isFinite(userLat) || !Number.isFinite(userLon) || connections.length === 0) {
     return null;
@@ -662,11 +673,18 @@ export function detectJourneyState(
       const leg = conn.legs[li];
       if (!isTransitLeg(leg) || !leg.from.stop) continue;
 
+      const approach = approachByKey[getApproachLookupKey(leg)];
+      if (approach?.status === "passed") continue;
+
       const startMs = getEffectiveTimeMs(
         leg.start.scheduledTime,
-        leg.start.estimated?.time
+        approach?.estimatedTime ?? leg.start.estimated?.time
       );
-      if (startMs < nowMs - WAITING_DEPARTURE_GRACE_MS) continue;
+      const allowedGraceMs =
+        approach?.status === "approaching"
+          ? WAITING_APPROACHING_MAX_AGE_MS
+          : WAITING_DEPARTURE_GRACE_MS;
+      if (startMs < nowMs - allowedGraceMs) continue;
 
       const dist = getWaitingAnchorDistance(leg, userLat, userLon);
       if (dist > WAITING_STOP_MAX_DISTANCE_M) continue;
@@ -681,7 +699,7 @@ export function detectJourneyState(
           legIndex: li,
           distance: dist,
           startMs,
-          arrival: makeUpcomingArrival(leg, nowMs),
+          arrival: makeUpcomingArrival(leg, nowMs, approach),
         };
       }
     }

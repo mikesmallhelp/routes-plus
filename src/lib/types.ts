@@ -144,3 +144,11 @@ export interface JourneyState {
     arrivalTime: string;
   };
 }
+
+export type VehicleApproachStatus = "approaching" | "passed" | "unknown";
+
+export interface VehicleApproachResult {
+  status: VehicleApproachStatus;
+  estimatedTime?: string;
+  delaySeconds?: number;
+}

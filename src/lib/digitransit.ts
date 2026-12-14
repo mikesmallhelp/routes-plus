@@ -492,7 +492,8 @@ export async function fetchStopDepartures(
   includeRoutes: string[] = [],
   excludeRoutes: string[] = [],
   headsign?: string,
-  limit: number = 5
+  limit: number = 5,
+  referenceNowMs: number = Date.now()
 ): Promise<StopDepartureInfo[]> {
   const after = new Date(afterTime);
   const date = helsinkiServiceDate(after);
@@ -544,7 +545,7 @@ export async function fetchStopDepartures(
         headsign: routeHeadsign,
         stopName: stop.name,
         stopCode: stop.code,
-        minutesUntil: Math.round((effectiveMs - afterMs) / 60_000),
+        minutesUntil: Math.max(0, Math.round((effectiveMs - referenceNowMs) / 60_000)),
         scheduledTime: new Date(schedMs).toISOString(),
         realtimeTime: realMs != null ? new Date(realMs).toISOString() : undefined,
         delaySeconds: realMs != null ? Math.round((realMs - schedMs) / 1000) : undefined,
